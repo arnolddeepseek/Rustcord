@@ -39,6 +39,7 @@ fn message_with(author: Author, content: &str, at: i64, reactions: &[(&str, u32)
         author_color: author.color.to_string(),
         author_emoji: author.emoji.to_string(),
         author_role: author.role.map(|r| r.to_string()),
+        author_role_color: None,
         content: content.to_string(),
         created_at: at,
         edited_at: None,
@@ -50,6 +51,9 @@ fn message_with(author: Author, content: &str, at: i64, reactions: &[(&str, u32)
                 reacted_by_me: false,
             })
             .collect(),
+        reply_to: None,
+        forwarded_from: None,
+        attachments: Vec::new(),
     }
 }
 
@@ -81,6 +85,9 @@ fn contact(
         created_at,
         messages,
         unread,
+        pinned: false,
+        muted: false,
+        pinned_message_ids: Vec::new(),
     }
 }
 
@@ -104,7 +111,20 @@ fn member(
         role: role.to_string(),
         status: status.to_string(),
         custom_status: custom_status.to_string(),
+        custom_role_id: None,
     }
+}
+
+fn primary_invite(code: &str, owner_id: &str, created_at: i64) -> Vec<Invite> {
+    vec![Invite {
+        code: code.to_string(),
+        created_at,
+        expires_at: None,
+        max_uses: 0,
+        uses: 0,
+        revoked: false,
+        created_by: owner_id.to_string(),
+    }]
 }
 
 fn channel(name: &str, topic: &str, created_at: i64, unread: u32, messages: Vec<Message>) -> Channel {
@@ -116,6 +136,9 @@ fn channel(name: &str, topic: &str, created_at: i64, unread: u32, messages: Vec<
         created_at,
         messages,
         unread,
+        pinned: false,
+        muted: false,
+        pinned_message_ids: Vec::new(),
     }
 }
 
@@ -163,7 +186,7 @@ fn seed_contacts(profile: &Profile, now: i64) -> Vec<Contact> {
         name: "Rustcord",
         color: "#f97316",
         emoji: "🦀",
-        role: Some("Бот"),
+        role: Some("bot"),
     };
     let lena = Author {
         id: "c-lena",
@@ -325,7 +348,7 @@ fn seed_contacts(profile: &Profile, now: i64) -> Vec<Contact> {
             "online",
             "Официальный бот",
             "Помощник Rustcord. Подсказывает, что нового и как всё устроено.",
-            Some("Бот"),
+            Some("bot"),
             now - 12 * DAY,
             1,
             bot_msgs,
@@ -367,21 +390,21 @@ fn seed_hq(profile: &Profile, now: i64) -> Server {
         name: &profile.display_name,
         color: &profile.avatar_color,
         emoji: &profile.avatar_emoji,
-        role: Some("Основатель"),
+        role: Some("owner"),
     };
     let marina = Author {
         id: "m-marina",
         name: "Марина Волкова",
         color: "#ec4899",
         emoji: "🌸",
-        role: Some("Администратор"),
+        role: Some("admin"),
     };
     let kirill = Author {
         id: "m-kirill",
         name: "Кирилл Соколов",
         color: "#3b82f6",
         emoji: "⚡",
-        role: Some("Администратор"),
+        role: Some("admin"),
     };
     let lena = Author {
         id: "m-lena",
@@ -402,7 +425,7 @@ fn seed_hq(profile: &Profile, now: i64) -> Server {
         name: "Rustcord",
         color: "#f97316",
         emoji: "🦀",
-        role: Some("Бот"),
+        role: Some("bot"),
     };
 
     let general = vec![
@@ -550,6 +573,20 @@ fn seed_hq(profile: &Profile, now: i64) -> Server {
         owner_id: profile.id.clone(),
         invite_code: "rustcord".to_string(),
         created_at: now - 20 * DAY,
+        roles: vec![ServerRole {
+            id: "role-hq-moderator".to_string(),
+            name: "Модератор".to_string(),
+            color: "#f59e0b".to_string(),
+            permissions: vec![
+                "send_messages".to_string(),
+                "pin_messages".to_string(),
+                "manage_messages".to_string(),
+            ],
+            created_at: now - 20 * DAY,
+        }],
+        invites: primary_invite("rustcord", &profile.id, now - 20 * DAY),
+        pinned: false,
+        muted: false,
         channels: vec![
             channel(
                 "общий",
@@ -651,21 +688,21 @@ fn seed_rust_community(profile: &Profile, now: i64) -> Server {
         name: &profile.display_name,
         color: &profile.avatar_color,
         emoji: &profile.avatar_emoji,
-        role: Some("Основатель"),
+        role: Some("owner"),
     };
     let bot = Author {
         id: "m-rust-bot",
         name: "Rustcord",
         color: "#f97316",
         emoji: "🦀",
-        role: Some("Бот"),
+        role: Some("bot"),
     };
     let anna = Author {
         id: "m-rust-anna",
         name: "Анна Кузнецова",
         color: "#f43f5e",
         emoji: "🌙",
-        role: Some("Администратор"),
+        role: Some("admin"),
     };
     let dmitry = Author {
         id: "m-rust-dmitry",
@@ -793,6 +830,10 @@ fn seed_rust_community(profile: &Profile, now: i64) -> Server {
         owner_id: profile.id.clone(),
         invite_code: "rust".to_string(),
         created_at: now - 14 * DAY,
+        roles: Vec::new(),
+        invites: primary_invite("rust", &profile.id, now - 14 * DAY),
+        pinned: false,
+        muted: false,
         channels: vec![
             channel(
                 "приветствие",
@@ -894,14 +935,14 @@ fn seed_design_club(profile: &Profile, now: i64) -> Server {
         name: "Лена Морозова",
         color: "#a855f7",
         emoji: "🎨",
-        role: Some("Администратор"),
+        role: Some("admin"),
     };
     let marina = Author {
         id: "m-dc-marina",
         name: "Марина Волкова",
         color: "#ec4899",
         emoji: "🌸",
-        role: Some("Администратор"),
+        role: Some("admin"),
     };
     let sofia = Author {
         id: "m-dc-sofia",
@@ -997,6 +1038,10 @@ fn seed_design_club(profile: &Profile, now: i64) -> Server {
         owner_id: profile.id.clone(),
         invite_code: "design".to_string(),
         created_at: now - 9 * DAY,
+        roles: Vec::new(),
+        invites: primary_invite("design", &profile.id, now - 9 * DAY),
+        pinned: false,
+        muted: false,
         channels: vec![
             channel(
                 "inspiration",
@@ -1093,7 +1138,7 @@ pub fn build_new_server(
         name: "Rustcord",
         color: "#f97316",
         emoji: "🦀",
-        role: Some("Бот"),
+        role: Some("bot"),
     };
     let welcome = vec![message_with(
         bot,
@@ -1104,6 +1149,7 @@ pub fn build_new_server(
         &[("👋", 1)],
     )];
     let ideas_messages = vec![];
+    let invites = primary_invite(&invite_code, &profile.id, now);
 
     Server {
         id: server_id.clone(),
@@ -1114,6 +1160,10 @@ pub fn build_new_server(
         owner_id: profile.id.clone(),
         invite_code,
         created_at: now,
+        roles: Vec::new(),
+        invites,
+        pinned: false,
+        muted: false,
         channels: vec![
             channel(
                 "общий",

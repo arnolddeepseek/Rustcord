@@ -1,27 +1,24 @@
 import type { Contact, Message } from "../types";
+import { getActiveLanguage, getActiveLocale, translate } from "./i18n";
 
-const timeFormatter = new Intl.DateTimeFormat("ru-RU", {
-  hour: "2-digit",
-  minute: "2-digit",
-});
+const formatterCache = new Map<string, Intl.DateTimeFormat>();
 
-const dayMonthFormatter = new Intl.DateTimeFormat("ru-RU", {
-  day: "numeric",
-  month: "long",
-});
-
-const fullDateFormatter = new Intl.DateTimeFormat("ru-RU", {
-  day: "numeric",
-  month: "long",
-  year: "numeric",
-});
+function getFormatter(locale: string, options: Intl.DateTimeFormatOptions): Intl.DateTimeFormat {
+  const key = `${locale}:${JSON.stringify(options)}`;
+  let formatter = formatterCache.get(key);
+  if (!formatter) {
+    formatter = new Intl.DateTimeFormat(locale, options);
+    formatterCache.set(key, formatter);
+  }
+  return formatter;
+}
 
 function startOfDay(date: Date): number {
   return new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
 }
 
 export function formatTime(ts: number): string {
-  return timeFormatter.format(new Date(ts));
+  return getFormatter(getActiveLocale(), { hour: "2-digit", minute: "2-digit" }).format(new Date(ts));
 }
 
 export function formatDayLabel(ts: number, now = Date.now()): string {
@@ -29,44 +26,69 @@ export function formatDayLabel(ts: number, now = Date.now()): string {
   const today = startOfDay(new Date(now));
   const target = startOfDay(date);
   const diffDays = Math.round((today - target) / 86_400_000);
-  if (diffDays === 0) return "Сегодня";
-  if (diffDays === 1) return "Вчера";
+  const lang = getActiveLanguage();
+  if (diffDays === 0) return translate(lang, "common.today");
+  if (diffDays === 1) return translate(lang, "common.yesterday");
   if (date.getFullYear() === new Date(now).getFullYear()) {
-    return dayMonthFormatter.format(date);
+    return getFormatter(getActiveLocale(), { day: "numeric", month: "long" }).format(date);
   }
-  return fullDateFormatter.format(date);
+  return getFormatter(getActiveLocale(), { day: "numeric", month: "long", year: "numeric" }).format(date);
+}
+
+export function formatShortDay(ts: number): string {
+  return formatDayLabel(ts);
 }
 
 export function formatDateSeparator(ts: number): string {
-  const date = new Date(ts);
-  const label = formatDayLabel(ts);
-  if (label === "Сегодня" || label === "Вчера") return label;
-  if (date.getFullYear() === new Date().getFullYear()) {
-    return dayMonthFormatter.format(date);
-  }
-  return fullDateFormatter.format(date);
+  return formatDayLabel(ts);
 }
 
 export function formatSidebarTime(ts: number): string {
   const now = Date.now();
   const date = new Date(ts);
   const diffDays = Math.round((startOfDay(new Date(now)) - startOfDay(date)) / 86_400_000);
-  if (diffDays === 0) return timeFormatter.format(date);
-  if (diffDays === 1) return "вчера";
+  const lang = getActiveLanguage();
+  const locale = getActiveLocale();
+  if (diffDays === 0) return formatTime(ts);
+  if (diffDays === 1) return translate(lang, "common.yesterday").toLowerCase();
   if (diffDays < 7) {
-    return new Intl.DateTimeFormat("ru-RU", { weekday: "short" }).format(date);
+    return getFormatter(locale, { weekday: "short" }).format(date);
   }
-  return new Intl.DateTimeFormat("ru-RU", { day: "2-digit", month: "2-digit" }).format(date);
+  return getFormatter(locale, { day: "2-digit", month: "2-digit" }).format(date);
+}
+
+export function formatDateTime(ts: number): string {
+  return getFormatter(getActiveLocale(), {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  }).format(new Date(ts));
+}
+
+export function formatFullDate(ts: number): string {
+  return getFormatter(getActiveLocale(), {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+  }).format(new Date(ts));
 }
 
 export function formatMemberSince(ts: number): string {
-  return dayMonthFormatter.format(new Date(ts)) + " " + new Date(ts).getFullYear();
+  return getFormatter(getActiveLocale(), { day: "numeric", month: "long", year: "numeric" }).format(
+    new Date(ts),
+  );
 }
 
 export function formatBytes(bytes: number): string {
-  if (bytes < 1024) return `${bytes} Б`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1).replace(".", ",")} КБ`;
-  return `${(bytes / 1024 / 1024).toFixed(2).replace(".", ",")} МБ`;
+  const lang = getActiveLanguage();
+  const decimal = lang === "ru" ? "," : ".";
+  if (bytes < 1024) return `${bytes} ${translate(lang, "common.bytes")}`;
+  if (bytes < 1024 * 1024) {
+    return `${(bytes / 1024).toFixed(1).replace(".", decimal)} ${translate(lang, "common.kb")}`;
+  }
+  return `${(bytes / 1024 / 1024).toFixed(2).replace(".", decimal)} ${translate(lang, "common.mb")}`;
 }
 
 export function initialsOf(name: string): string {
@@ -92,9 +114,9 @@ export function lastMessageOf(contact: Contact): Message | null {
   return contact.messages.length > 0 ? contact.messages[contact.messages.length - 1] : null;
 }
 
-export function previewText(content: string): string {
+export function previewText(content: string, limit = 64): string {
   const flat = content.replace(/\s+/g, " ").trim();
-  return flat.length > 64 ? `${flat.slice(0, 64).trimEnd()}…` : flat;
+  return flat.length > limit ? `${flat.slice(0, limit).trimEnd()}…` : flat;
 }
 
 export function hexToRgb(hex: string): [number, number, number] {
@@ -114,4 +136,8 @@ export function mixHex(hex: string, target: [number, number, number], amount: nu
 export function uid(prefix = "id"): string {
   const random = Math.random().toString(36).slice(2, 10);
   return `${prefix}-${Date.now().toString(36)}-${random}`;
+}
+
+export function formatFileSize(bytes: number): string {
+  return formatBytes(bytes);
 }

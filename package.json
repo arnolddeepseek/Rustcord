@@ -1,8 +1,8 @@
 {
   "name": "rustcord",
   "private": true,
-  "version": "0.1.0",
-  "description": "Rustcord — быстрый офлайн-мессенджер и сообщества на Rust",
+  "version": "0.2.0",
+  "description": "Rustcord — fast offline messenger and communities built on Rust",
   "type": "module",
   "scripts": {
     "dev": "vite",

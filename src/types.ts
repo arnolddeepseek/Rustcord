@@ -1,4 +1,6 @@
 export type UserStatus = "online" | "idle" | "dnd" | "invisible" | "offline";
+export type LanguagePreference = "system" | "ru" | "en";
+export type AppLanguage = "ru" | "en";
 
 export interface UserSettings {
   themeAccent: string;
@@ -9,6 +11,8 @@ export interface UserSettings {
   messageSounds: boolean;
   desktopNotifications: boolean;
   mentionOnly: boolean;
+  language: LanguagePreference;
+  autoCheckUpdates: boolean;
 }
 
 export interface Profile {
@@ -30,6 +34,27 @@ export interface Reaction {
   reactedByMe: boolean;
 }
 
+export interface ReplyInfo {
+  messageId: string;
+  authorId: string;
+  authorName: string;
+  content: string;
+}
+
+export interface ForwardInfo {
+  authorName: string;
+  sourceLabel: string;
+  createdAt: number;
+}
+
+export interface Attachment {
+  id: string;
+  name: string;
+  mime: string;
+  size: number;
+  kind: "image" | "file" | string;
+}
+
 export interface Message {
   id: string;
   authorId: string;
@@ -37,10 +62,14 @@ export interface Message {
   authorColor: string;
   authorEmoji: string;
   authorRole: string | null;
+  authorRoleColor: string | null;
   content: string;
   createdAt: number;
   editedAt: number | null;
   reactions: Reaction[];
+  replyTo: ReplyInfo | null;
+  forwardedFrom: ForwardInfo | null;
+  attachments: Attachment[];
 }
 
 export interface Contact {
@@ -56,6 +85,9 @@ export interface Contact {
   createdAt: number;
   messages: Message[];
   unread: number;
+  pinned: boolean;
+  muted: boolean;
+  pinnedMessageIds: string[];
 }
 
 export interface Member {
@@ -67,6 +99,7 @@ export interface Member {
   role: "owner" | "admin" | "member" | "bot";
   status: UserStatus;
   customStatus: string;
+  customRoleId: string | null;
 }
 
 export interface Channel {
@@ -77,6 +110,27 @@ export interface Channel {
   createdAt: number;
   messages: Message[];
   unread: number;
+  pinned: boolean;
+  muted: boolean;
+  pinnedMessageIds: string[];
+}
+
+export interface ServerRole {
+  id: string;
+  name: string;
+  color: string;
+  permissions: string[];
+  createdAt: number;
+}
+
+export interface Invite {
+  code: string;
+  createdAt: number;
+  expiresAt: number | null;
+  maxUses: number;
+  uses: number;
+  revoked: boolean;
+  createdBy: string;
 }
 
 export interface Server {
@@ -90,6 +144,10 @@ export interface Server {
   createdAt: number;
   channels: Channel[];
   members: Member[];
+  pinned: boolean;
+  muted: boolean;
+  roles: ServerRole[];
+  invites: Invite[];
 }
 
 export interface Workspace {
@@ -115,6 +173,7 @@ export interface RegisterInput {
   displayName: string;
   password: string;
   email?: string;
+  language?: string;
 }
 
 export interface LoginInput {
@@ -150,6 +209,46 @@ export interface CreateServerInput {
   description: string;
 }
 
+export interface UpdateServerInput {
+  serverId: string;
+  name: string;
+  iconEmoji: string;
+  color: string;
+  description: string;
+}
+
+export interface UpdateChannelInput {
+  serverId: string;
+  channelId: string;
+  name: string;
+  topic: string;
+}
+
+export interface CreateInviteInput {
+  serverId: string;
+  maxUses: number;
+  expiresInDays: number;
+}
+
+export interface RoleInput {
+  serverId: string;
+  roleId?: string | null;
+  name: string;
+  color: string;
+  permissions: string[];
+}
+
+export interface AttachmentInput {
+  name: string;
+  mime: string;
+  dataBase64: string;
+}
+
+export interface SendMessageOptions {
+  replyToId?: string | null;
+  attachments?: AttachmentInput[];
+}
+
 export interface DevAccount {
   id: string;
   username: string;
@@ -173,9 +272,26 @@ export interface DevInfo {
   serversCount: number;
   channelsCount: number;
   messagesCount: number;
+  storeVersion: number;
+  mediaCount: number;
+  backupsCount: number;
+}
+
+export interface BackupInfo {
+  filename: string;
+  createdAt: number;
+  sizeBytes: number;
+  storeVersion: number;
+  accountsCount: number;
 }
 
 export type ToastKind = "success" | "error" | "info";
 export type Notify = (message: string, kind?: ToastKind) => void;
 
-export type SettingsTab = "account" | "profile" | "appearance" | "notifications" | "about";
+export type SettingsTab =
+  | "account"
+  | "profile"
+  | "appearance"
+  | "notifications"
+  | "data"
+  | "about";

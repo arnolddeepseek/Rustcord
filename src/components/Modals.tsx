@@ -11,7 +11,14 @@ import {
   Users,
   X,
 } from "lucide-react";
-import { useEffect, useMemo, useState, type CSSProperties, type FormEvent, type ReactNode } from "react";
+import {
+  useEffect,
+  useMemo,
+  useState,
+  type CSSProperties,
+  type FormEvent,
+  type ReactNode,
+} from "react";
 import { getErrorMessage } from "../lib/api";
 import {
   AVATAR_COLORS,
@@ -20,7 +27,8 @@ import {
   SERVER_COLORS,
   SERVER_EMOJIS,
 } from "../lib/constants";
-import type { CreateContactInput, CreateServerInput, UserStatus } from "../types";
+import { useI18n } from "../lib/i18n";
+import type { Channel, CreateContactInput, CreateServerInput, UserStatus } from "../types";
 import { Avatar } from "./Avatar";
 
 // ---------------------------------------------------------------------------
@@ -37,7 +45,17 @@ interface ModalShellProps {
   size?: "md" | "sm";
 }
 
-export function ModalShell({ title, subtitle, icon, onClose, children, width, size = "md" }: ModalShellProps) {
+export function ModalShell({
+  title,
+  subtitle,
+  icon,
+  onClose,
+  children,
+  width,
+  size = "md",
+}: ModalShellProps) {
+  const { t } = useI18n();
+
   useEffect(() => {
     const handleKey = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
@@ -69,7 +87,13 @@ export function ModalShell({ title, subtitle, icon, onClose, children, width, si
             <h3>{title}</h3>
             {subtitle && <p>{subtitle}</p>}
           </div>
-          <button type="button" className="modal-close" onClick={onClose} aria-label="Закрыть окно" title="Закрыть">
+          <button
+            type="button"
+            className="modal-close"
+            onClick={onClose}
+            aria-label={t("modal.close")}
+            title={t("common.close")}
+          >
             <X size={18} />
           </button>
         </div>
@@ -106,6 +130,7 @@ interface CreateContactModalProps {
 }
 
 export function CreateContactModal({ onClose, onCreate }: CreateContactModalProps) {
+  const { t } = useI18n();
   const [displayName, setDisplayName] = useState("");
   const [username, setUsername] = useState("");
   const [usernameTouched, setUsernameTouched] = useState(false);
@@ -117,7 +142,7 @@ export function CreateContactModal({ onClose, onCreate }: CreateContactModalProp
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  const previewName = displayName.trim() || "Новый контакт";
+  const previewName = displayName.trim() || t("modal.newContact.title");
   const previewUsername = username.trim() || "username";
 
   const submit = async (event: FormEvent) => {
@@ -125,11 +150,11 @@ export function CreateContactModal({ onClose, onCreate }: CreateContactModalProp
     if (busy) return;
     setError(null);
     if (displayName.trim().length < 2) {
-      setError("Отображаемое имя должно содержать минимум 2 символа");
+      setError(t("modal.nameMin"));
       return;
     }
     if (username.trim() && username.trim().replace(/^@/, "").length < 3) {
-      setError("Имя пользователя должно содержать минимум 3 символа");
+      setError(t("modal.usernameMin"));
       return;
     }
     setBusy(true);
@@ -153,8 +178,8 @@ export function CreateContactModal({ onClose, onCreate }: CreateContactModalProp
 
   return (
     <ModalShell
-      title="Новый контакт"
-      subtitle="Локальный контакт для личных сообщений — работает без интернета."
+      title={t("modal.newContact.title")}
+      subtitle={t("modal.newContact.subtitle")}
       icon={<UserPlus size={20} />}
       onClose={onClose}
       width={540}
@@ -173,15 +198,15 @@ export function CreateContactModal({ onClose, onCreate }: CreateContactModalProp
           <div className="contact-preview-text">
             <strong>{previewName}</strong>
             <span>@{previewUsername.replace(/^@/, "")}</span>
-            <em>{customStatus.trim() || "Без статуса"}</em>
+            <em>{customStatus.trim() || t("modal.noStatus")}</em>
           </div>
-          <span className="contact-preview-tag">Предпросмотр</span>
+          <span className="contact-preview-tag">{t("modal.preview")}</span>
         </div>
 
         <div className="form-row">
           <div className="field-group">
             <label className="field-label" htmlFor="contact-name">
-              Отображаемое имя
+              {t("modal.displayName")}
             </label>
             <div className="field-control">
               <input
@@ -194,7 +219,7 @@ export function CreateContactModal({ onClose, onCreate }: CreateContactModalProp
                   setDisplayName(value);
                   if (!usernameTouched) setUsername(suggestUsername(value));
                 }}
-                placeholder="Например, Анна Петрова"
+                placeholder={t("modal.namePlaceholder")}
                 maxLength={32}
                 autoFocus
                 autoComplete="off"
@@ -203,7 +228,7 @@ export function CreateContactModal({ onClose, onCreate }: CreateContactModalProp
           </div>
           <div className="field-group">
             <label className="field-label" htmlFor="contact-username">
-              Имя пользователя
+              {t("modal.username")}
             </label>
             <div className="field-control">
               <span className="field-icon">
@@ -218,7 +243,7 @@ export function CreateContactModal({ onClose, onCreate }: CreateContactModalProp
                   setUsernameTouched(true);
                   setUsername(event.target.value.replace(/\s+/g, "").replace(/^@/, ""));
                 }}
-                placeholder="anna"
+                placeholder={t("modal.usernamePlaceholder")}
                 maxLength={20}
                 autoCapitalize="none"
                 spellCheck={false}
@@ -229,7 +254,7 @@ export function CreateContactModal({ onClose, onCreate }: CreateContactModalProp
         </div>
 
         <div className="field-group">
-          <span className="field-label">Статус</span>
+          <span className="field-label">{t("modal.status")}</span>
           <div className="status-pick-row">
             {CONTACT_STATUSES.map((meta) => (
               <button
@@ -237,26 +262,26 @@ export function CreateContactModal({ onClose, onCreate }: CreateContactModalProp
                 type="button"
                 className={`status-chip ${status === meta.id ? "is-active" : ""}`}
                 onClick={() => setStatus(meta.id)}
-                title={meta.description}
+                title={t(meta.descriptionKey)}
               >
                 <i style={{ background: meta.color }} />
-                {meta.label}
+                {t(meta.labelKey)}
               </button>
             ))}
           </div>
         </div>
 
         <div className="field-group">
-          <span className="field-label">Аватар</span>
+          <span className="field-label">{t("modal.avatar")}</span>
           <div className="avatar-picker-row">
             <div className="emoji-grid emoji-grid-compact">
               <button
                 type="button"
                 className={`emoji-tile emoji-tile-none ${emoji === "" ? "is-active" : ""}`}
                 onClick={() => setEmoji("")}
-                title="Без эмодзи — инициалы"
+                title={t("modal.noEmoji")}
               >
-                Аб
+                Ab
               </button>
               {AVATAR_EMOJIS.slice(0, 12).map((item) => (
                 <button
@@ -264,7 +289,7 @@ export function CreateContactModal({ onClose, onCreate }: CreateContactModalProp
                   type="button"
                   className={`emoji-tile ${emoji === item ? "is-active" : ""}`}
                   onClick={() => setEmoji(item)}
-                  aria-label={`Эмодзи ${item}`}
+                  aria-label={item}
                 >
                   {item}
                 </button>
@@ -278,7 +303,7 @@ export function CreateContactModal({ onClose, onCreate }: CreateContactModalProp
                   className={`color-swatch ${color === item ? "is-active" : ""}`}
                   style={{ "--swatch": item } as CSSProperties}
                   onClick={() => setColor(item)}
-                  aria-label={`Цвет ${item}`}
+                  aria-label={item}
                   title={item}
                 />
               ))}
@@ -288,7 +313,8 @@ export function CreateContactModal({ onClose, onCreate }: CreateContactModalProp
 
         <div className="field-group">
           <label className="field-label" htmlFor="contact-status-text">
-            Личный статус <span className="field-optional">необязательно</span>
+            {t("modal.customStatus")}{" "}
+            <span className="field-optional">{t("common.optional")}</span>
           </label>
           <div className="field-control">
             <input
@@ -297,7 +323,7 @@ export function CreateContactModal({ onClose, onCreate }: CreateContactModalProp
               type="text"
               value={customStatus}
               onChange={(event) => setCustomStatus(event.target.value)}
-              placeholder="Например, «Люблю Rust и кофе»"
+              placeholder={t("modal.contactStatusPlaceholder")}
               maxLength={80}
               autoComplete="off"
             />
@@ -306,14 +332,15 @@ export function CreateContactModal({ onClose, onCreate }: CreateContactModalProp
 
         <div className="field-group">
           <label className="field-label" htmlFor="contact-bio">
-            О себе <span className="field-optional">необязательно</span>
+            {t("modal.about")}{" "}
+            <span className="field-optional">{t("common.optional")}</span>
           </label>
           <textarea
             id="contact-bio"
             className="text-area"
             value={bio}
             onChange={(event) => setBio(event.target.value)}
-            placeholder="Пара слов о контакте — они появятся в карточке профиля."
+            placeholder={t("modal.contactBioPlaceholder")}
             rows={2}
             maxLength={190}
           />
@@ -328,11 +355,11 @@ export function CreateContactModal({ onClose, onCreate }: CreateContactModalProp
 
         <div className="modal-actions">
           <button type="button" className="btn btn-ghost" onClick={onClose} disabled={busy}>
-            Отмена
+            {t("common.cancel")}
           </button>
           <button type="submit" className="btn btn-primary" disabled={busy}>
             {busy ? <Loader2 size={16} className="spin" /> : <UserPlus size={16} />}
-            Создать контакт
+            {t("modal.createContact")}
           </button>
         </div>
       </form>
@@ -351,6 +378,7 @@ interface CreateServerModalProps {
 }
 
 export function CreateServerModal({ onClose, onCreate, onJoin }: CreateServerModalProps) {
+  const { t } = useI18n();
   const [tab, setTab] = useState<"create" | "join">("create");
   const [name, setName] = useState("");
   const [emoji, setEmoji] = useState("💬");
@@ -371,7 +399,7 @@ export function CreateServerModal({ onClose, onCreate, onJoin }: CreateServerMod
     if (busy) return;
     setError(null);
     if (name.trim().length < 2) {
-      setError("Название сообщества должно содержать минимум 2 символа");
+      setError(t("modal.createServer.nameMin"));
       return;
     }
     setBusy(true);
@@ -390,7 +418,7 @@ export function CreateServerModal({ onClose, onCreate, onJoin }: CreateServerMod
     if (busy) return;
     setError(null);
     if (!invite.trim()) {
-      setError("Введите код или ссылку-приглашение");
+      setError(t("modal.createServer.inviteRequired"));
       return;
     }
     setBusy(true);
@@ -404,17 +432,17 @@ export function CreateServerModal({ onClose, onCreate, onJoin }: CreateServerMod
     }
   };
 
-  const previewName = name.trim() || "Новое сообщество";
+  const previewName = name.trim() || t("modal.createServer.previewName");
 
   return (
     <ModalShell
-      title="Сообщество"
-      subtitle="Создай своё пространство или присоединись по приглашению."
+      title={t("modal.createServer.title")}
+      subtitle={t("modal.createServer.subtitle")}
       icon={<ServerIcon size={20} />}
       onClose={onClose}
       width={560}
     >
-      <div className="modal-tabs" role="tablist" aria-label="Создать или присоединиться">
+      <div className="modal-tabs" role="tablist" aria-label={t("modal.createServer.tabsAria")}>
         <button
           type="button"
           role="tab"
@@ -423,7 +451,7 @@ export function CreateServerModal({ onClose, onCreate, onJoin }: CreateServerMod
           onClick={() => switchTab("create")}
         >
           <Plus size={15} />
-          Создать сообщество
+          {t("modal.createServer.createTab")}
         </button>
         <button
           type="button"
@@ -433,7 +461,7 @@ export function CreateServerModal({ onClose, onCreate, onJoin }: CreateServerMod
           onClick={() => switchTab("join")}
         >
           <Link2 size={15} />
-          По приглашению
+          {t("modal.createServer.joinTab")}
         </button>
       </div>
 
@@ -448,14 +476,14 @@ export function CreateServerModal({ onClose, onCreate, onJoin }: CreateServerMod
             </span>
             <div className="server-preview-text">
               <strong>{previewName}</strong>
-              <span>{description.trim() || "Новое сообщество в Rustcord."}</span>
+              <span>{description.trim() || t("modal.createServer.previewDesc")}</span>
             </div>
-            <span className="contact-preview-tag">Предпросмотр</span>
+            <span className="contact-preview-tag">{t("modal.preview")}</span>
           </div>
 
           <div className="field-group">
             <label className="field-label" htmlFor="server-name">
-              Название сообщества
+              {t("modal.createServer.name")}
             </label>
             <div className="field-control">
               <input
@@ -464,7 +492,7 @@ export function CreateServerModal({ onClose, onCreate, onJoin }: CreateServerMod
                 type="text"
                 value={name}
                 onChange={(event) => setName(event.target.value)}
-                placeholder="Например, Rust & Coffee"
+                placeholder={t("modal.createServer.namePlaceholder")}
                 maxLength={36}
                 autoFocus
                 autoComplete="off"
@@ -473,15 +501,15 @@ export function CreateServerModal({ onClose, onCreate, onJoin }: CreateServerMod
           </div>
 
           <div className="field-group">
-            <span className="field-label">Иконка</span>
+            <span className="field-label">{t("modal.createServer.icon")}</span>
             <div className="emoji-grid">
               <button
                 type="button"
                 className={`emoji-tile emoji-tile-none ${emoji === "" ? "is-active" : ""}`}
                 onClick={() => setEmoji("")}
-                title="Без эмодзи — первая буква названия"
+                title={t("modal.createServer.iconHint")}
               >
-                Аб
+                Ab
               </button>
               {SERVER_EMOJIS.slice(0, 15).map((item) => (
                 <button
@@ -489,7 +517,7 @@ export function CreateServerModal({ onClose, onCreate, onJoin }: CreateServerMod
                   type="button"
                   className={`emoji-tile ${emoji === item ? "is-active" : ""}`}
                   onClick={() => setEmoji(item)}
-                  aria-label={`Иконка ${item}`}
+                  aria-label={item}
                 >
                   {item}
                 </button>
@@ -498,7 +526,7 @@ export function CreateServerModal({ onClose, onCreate, onJoin }: CreateServerMod
           </div>
 
           <div className="field-group">
-            <span className="field-label">Цвет сообщества</span>
+            <span className="field-label">{t("modal.createServer.color")}</span>
             <div className="color-swatches">
               {SERVER_COLORS.map((item) => (
                 <button
@@ -507,7 +535,7 @@ export function CreateServerModal({ onClose, onCreate, onJoin }: CreateServerMod
                   className={`color-swatch ${color === item ? "is-active" : ""}`}
                   style={{ "--swatch": item } as CSSProperties}
                   onClick={() => setColor(item)}
-                  aria-label={`Цвет ${item}`}
+                  aria-label={item}
                   title={item}
                 />
               ))}
@@ -516,14 +544,15 @@ export function CreateServerModal({ onClose, onCreate, onJoin }: CreateServerMod
 
           <div className="field-group">
             <label className="field-label" htmlFor="server-description">
-              Описание <span className="field-optional">необязательно</span>
+              {t("modal.createServer.description")}{" "}
+              <span className="field-optional">{t("common.optional")}</span>
             </label>
             <textarea
               id="server-description"
               className="text-area"
               value={description}
               onChange={(event) => setDescription(event.target.value)}
-              placeholder="О чём это сообщество?"
+              placeholder={t("modal.createServer.descriptionPlaceholder")}
               rows={2}
               maxLength={160}
             />
@@ -531,9 +560,7 @@ export function CreateServerModal({ onClose, onCreate, onJoin }: CreateServerMod
 
           <div className="form-note">
             <Hash size={15} />
-            <span>
-              Будут созданы каналы <code>#общий</code>, <code>#идеи</code> и <code>#флудилка</code>.
-            </span>
+            <span>{t("modal.createServer.channelsNote")}</span>
           </div>
 
           {error && (
@@ -545,11 +572,11 @@ export function CreateServerModal({ onClose, onCreate, onJoin }: CreateServerMod
 
           <div className="modal-actions">
             <button type="button" className="btn btn-ghost" onClick={onClose} disabled={busy}>
-              Отмена
+              {t("common.cancel")}
             </button>
             <button type="submit" className="btn btn-primary" disabled={busy}>
               {busy ? <Loader2 size={16} className="spin" /> : <Plus size={16} />}
-              Создать сообщество
+              {t("modal.createServer.createButton")}
             </button>
           </div>
         </form>
@@ -560,14 +587,14 @@ export function CreateServerModal({ onClose, onCreate, onJoin }: CreateServerMod
               <Users size={24} />
             </span>
             <div>
-              <strong>Присоединиться к сообществу</strong>
-              <p>Введи код приглашения или полную ссылку вида rustcord.gg/rust.</p>
+              <strong>{t("modal.createServer.joinTitle")}</strong>
+              <p>{t("modal.createServer.joinText")}</p>
             </div>
           </div>
 
           <div className="field-group">
             <label className="field-label" htmlFor="server-invite">
-              Код или ссылка-приглашение
+              {t("modal.createServer.inviteLabel")}
             </label>
             <div className="field-control">
               <span className="field-icon">
@@ -579,7 +606,7 @@ export function CreateServerModal({ onClose, onCreate, onJoin }: CreateServerMod
                 type="text"
                 value={invite}
                 onChange={(event) => setInvite(event.target.value)}
-                placeholder="rustcord.gg/rust"
+                placeholder={t("modal.createServer.invitePlaceholder")}
                 autoFocus
                 autoCapitalize="none"
                 spellCheck={false}
@@ -589,9 +616,9 @@ export function CreateServerModal({ onClose, onCreate, onJoin }: CreateServerMod
           </div>
 
           <div className="invite-samples">
-            <span>Доступные в Beta:</span>
+            <span>{t("modal.createServer.available")}</span>
             {[
-              { code: "rust", label: "Rust • Сообщество" },
+              { code: "rust", label: "Rust • Community" },
               { code: "design", label: "Design Club" },
               { code: "rustcord", label: "Rustcord HQ" },
             ].map((sample) => (
@@ -616,11 +643,11 @@ export function CreateServerModal({ onClose, onCreate, onJoin }: CreateServerMod
 
           <div className="modal-actions">
             <button type="button" className="btn btn-ghost" onClick={onClose} disabled={busy}>
-              Отмена
+              {t("common.cancel")}
             </button>
             <button type="submit" className="btn btn-primary" disabled={busy}>
               {busy ? <Loader2 size={16} className="spin" /> : <Link2 size={16} />}
-              Присоединиться
+              {t("modal.createServer.joinButton")}
             </button>
           </div>
         </form>
@@ -630,7 +657,7 @@ export function CreateServerModal({ onClose, onCreate, onJoin }: CreateServerMod
 }
 
 // ---------------------------------------------------------------------------
-// Создание канала
+// Создание и редактирование канала
 // ---------------------------------------------------------------------------
 
 interface CreateChannelModalProps {
@@ -651,25 +678,32 @@ function previewChannelName(raw: string): string {
     .slice(0, 32);
 }
 
-export function CreateChannelModal({ serverName, existingChannels, onClose, onCreate }: CreateChannelModalProps) {
+export function CreateChannelModal({
+  serverName,
+  existingChannels,
+  onClose,
+  onCreate,
+}: CreateChannelModalProps) {
+  const { t } = useI18n();
   const [name, setName] = useState("");
   const [topic, setTopic] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
   const preview = useMemo(() => previewChannelName(name), [name]);
-  const duplicate = preview.length > 0 && existingChannels.some((item) => item.toLowerCase() === preview);
+  const duplicate =
+    preview.length > 0 && existingChannels.some((item) => item.toLowerCase() === preview);
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     if (busy) return;
     setError(null);
     if (!preview) {
-      setError("Введите название канала");
+      setError(t("modal.channel.nameRequired"));
       return;
     }
     if (duplicate) {
-      setError("Канал с таким названием уже существует");
+      setError(t("modal.channel.duplicate"));
       return;
     }
     setBusy(true);
@@ -685,8 +719,8 @@ export function CreateChannelModal({ serverName, existingChannels, onClose, onCr
 
   return (
     <ModalShell
-      title="Новый канал"
-      subtitle={`Текстовый канал в сообществе «${serverName}».`}
+      title={t("modal.channel.title")}
+      subtitle={t("modal.channel.subtitle", { server: serverName })}
       icon={<Hash size={20} />}
       onClose={onClose}
       width={500}
@@ -694,7 +728,7 @@ export function CreateChannelModal({ serverName, existingChannels, onClose, onCr
       <form className="modal-form" onSubmit={submit} noValidate>
         <div className="field-group">
           <label className="field-label" htmlFor="channel-name">
-            Название канала
+            {t("modal.channel.name")}
           </label>
           <div className="field-control">
             <span className="field-icon">
@@ -706,7 +740,7 @@ export function CreateChannelModal({ serverName, existingChannels, onClose, onCr
               type="text"
               value={name}
               onChange={(event) => setName(event.target.value)}
-              placeholder="например, новости"
+              placeholder={t("modal.channel.namePlaceholder")}
               maxLength={40}
               autoFocus
               autoCapitalize="none"
@@ -715,15 +749,16 @@ export function CreateChannelModal({ serverName, existingChannels, onClose, onCr
             />
           </div>
           <span className="field-hint">
-            Пробелы заменятся на дефисы. Канал будет называться{" "}
-            <code>#{preview || "название-канала"}</code>
-            {duplicate && <b className="field-warn"> — такой канал уже есть</b>}
+            {t("modal.channel.nameHint")}{" "}
+            <code>#{preview || t("modal.channel.nameFallback")}</code>
+            {duplicate && <b className="field-warn"> — {t("modal.channel.duplicate")}</b>}
           </span>
         </div>
 
         <div className="field-group">
           <label className="field-label" htmlFor="channel-topic">
-            Тема канала <span className="field-optional">необязательно</span>
+            {t("modal.channel.topic")}{" "}
+            <span className="field-optional">{t("common.optional")}</span>
           </label>
           <div className="field-control">
             <input
@@ -732,12 +767,12 @@ export function CreateChannelModal({ serverName, existingChannels, onClose, onCr
               type="text"
               value={topic}
               onChange={(event) => setTopic(event.target.value)}
-              placeholder="О чём будем говорить в этом канале?"
+              placeholder={t("modal.channel.topicPlaceholder")}
               maxLength={160}
               autoComplete="off"
             />
           </div>
-          <span className="field-hint">Тема отображается в шапке канала и помогает участникам.</span>
+          <span className="field-hint">{t("modal.channel.topicHint")}</span>
         </div>
 
         {error && (
@@ -749,11 +784,142 @@ export function CreateChannelModal({ serverName, existingChannels, onClose, onCr
 
         <div className="modal-actions">
           <button type="button" className="btn btn-ghost" onClick={onClose} disabled={busy}>
-            Отмена
+            {t("common.cancel")}
           </button>
           <button type="submit" className="btn btn-primary" disabled={busy || duplicate}>
             {busy ? <Loader2 size={16} className="spin" /> : <Hash size={16} />}
-            Создать канал
+            {t("modal.channel.create")}
+          </button>
+        </div>
+      </form>
+    </ModalShell>
+  );
+}
+
+interface ChannelSettingsModalProps {
+  serverId: string;
+  serverName: string;
+  channel: Channel;
+  existingChannels: string[];
+  onClose: () => void;
+  onUpdate: (serverId: string, channelId: string, name: string, topic: string) => Promise<void>;
+}
+
+export function ChannelSettingsModal({
+  serverId,
+  serverName,
+  channel,
+  existingChannels,
+  onClose,
+  onUpdate,
+}: ChannelSettingsModalProps) {
+  const { t } = useI18n();
+  const [name, setName] = useState(channel.name);
+  const [topic, setTopic] = useState(channel.topic);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const preview = useMemo(() => previewChannelName(name), [name]);
+  const duplicate =
+    preview.length > 0 &&
+    preview !== channel.name.toLowerCase() &&
+    existingChannels.some((item) => item.toLowerCase() === preview);
+
+  const submit = async (event: FormEvent) => {
+    event.preventDefault();
+    if (busy) return;
+    setError(null);
+    if (!preview) {
+      setError(t("modal.channel.nameRequired"));
+      return;
+    }
+    if (duplicate) {
+      setError(t("modal.channel.duplicate"));
+      return;
+    }
+    setBusy(true);
+    try {
+      await onUpdate(serverId, channel.id, name.trim(), topic.trim());
+      onClose();
+    } catch (err) {
+      setError(getErrorMessage(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <ModalShell
+      title={t("modal.channelUpdateTitle")}
+      subtitle={t("modal.channelUpdateSubtitle", { server: serverName })}
+      icon={<Hash size={20} />}
+      onClose={onClose}
+      width={500}
+    >
+      <form className="modal-form" onSubmit={submit} noValidate>
+        <div className="field-group">
+          <label className="field-label" htmlFor="channel-edit-name">
+            {t("modal.channel.name")}
+          </label>
+          <div className="field-control">
+            <span className="field-icon">
+              <Hash size={16} />
+            </span>
+            <input
+              id="channel-edit-name"
+              className="text-input text-input-mono"
+              type="text"
+              value={name}
+              onChange={(event) => setName(event.target.value)}
+              placeholder={t("modal.channel.namePlaceholder")}
+              maxLength={40}
+              autoFocus
+              autoCapitalize="none"
+              spellCheck={false}
+              autoComplete="off"
+            />
+          </div>
+          <span className="field-hint">
+            {t("modal.channel.nameHint")}{" "}
+            <code>#{preview || t("modal.channel.nameFallback")}</code>
+            {duplicate && <b className="field-warn"> — {t("modal.channel.duplicate")}</b>}
+          </span>
+        </div>
+
+        <div className="field-group">
+          <label className="field-label" htmlFor="channel-edit-topic">
+            {t("modal.channel.topic")}{" "}
+            <span className="field-optional">{t("common.optional")}</span>
+          </label>
+          <div className="field-control">
+            <input
+              id="channel-edit-topic"
+              className="text-input"
+              type="text"
+              value={topic}
+              onChange={(event) => setTopic(event.target.value)}
+              placeholder={t("modal.channel.topicPlaceholder")}
+              maxLength={160}
+              autoComplete="off"
+            />
+          </div>
+          <span className="field-hint">{t("modal.channel.topicHint")}</span>
+        </div>
+
+        {error && (
+          <div className="form-banner form-banner-error" role="alert">
+            <AlertCircle size={16} />
+            <span>{error}</span>
+          </div>
+        )}
+
+        <div className="modal-actions">
+          <button type="button" className="btn btn-ghost" onClick={onClose} disabled={busy}>
+            {t("common.cancel")}
+          </button>
+          <button type="submit" className="btn btn-primary" disabled={busy || duplicate}>
+            {busy ? <Loader2 size={16} className="spin" /> : <Hash size={16} />}
+            {t("common.saveChanges")}
           </button>
         </div>
       </form>
@@ -782,6 +948,7 @@ export function ConfirmDialog({
   onClose,
   onConfirm,
 }: ConfirmDialogProps) {
+  const { t } = useI18n();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -817,7 +984,7 @@ export function ConfirmDialog({
         )}
         <div className="modal-actions">
           <button type="button" className="btn btn-ghost" onClick={onClose} disabled={busy}>
-            Отмена
+            {t("common.cancel")}
           </button>
           <button
             type="button"

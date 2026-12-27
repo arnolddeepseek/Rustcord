@@ -26,11 +26,22 @@ import {
   Users,
   X,
 } from "lucide-react";
-import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { api, getErrorMessage } from "../lib/api";
 import { copyToClipboard } from "../lib/clipboard";
-import { AVATAR_COLORS, CONTACT_STATUSES, SERVER_COLORS } from "../lib/constants";
-import { formatBytes, formatDateSeparator, formatTime, pluralize, previewText } from "../lib/format";
+import {
+  APP_VERSION,
+  AVATAR_COLORS,
+  CONTACT_STATUSES,
+  SERVER_COLORS,
+} from "../lib/constants";
+import {
+  formatBytes,
+  formatDateSeparator,
+  formatTime,
+  previewText,
+} from "../lib/format";
+import { useI18n } from "../lib/i18n";
 import type {
   ChatType,
   DevInfo,
@@ -52,12 +63,12 @@ interface DevPanelProps {
 
 type DevTab = "overview" | "contacts" | "servers" | "messages" | "data";
 
-const DEV_TABS: { id: DevTab; label: string; icon: React.ReactNode }[] = [
-  { id: "overview", label: "Обзор", icon: <LayoutDashboard size={15} /> },
-  { id: "contacts", label: "Контакты", icon: <Users size={15} /> },
-  { id: "servers", label: "Сообщества", icon: <ServerIcon size={15} /> },
-  { id: "messages", label: "Сообщения", icon: <MessageSquare size={15} /> },
-  { id: "data", label: "Данные", icon: <Database size={15} /> },
+const DEV_TABS: { id: DevTab; labelKey: string; icon: ReactNode }[] = [
+  { id: "overview", labelKey: "dev.tab.overview", icon: <LayoutDashboard size={15} /> },
+  { id: "contacts", labelKey: "dev.tab.contacts", icon: <Users size={15} /> },
+  { id: "servers", labelKey: "dev.tab.servers", icon: <ServerIcon size={15} /> },
+  { id: "messages", labelKey: "dev.tab.messages", icon: <MessageSquare size={15} /> },
+  { id: "data", labelKey: "dev.tab.data", icon: <Database size={15} /> },
 ];
 
 interface ConfirmState {
@@ -72,7 +83,7 @@ interface DevChat {
   type: ChatType;
   id: string;
   label: string;
-  group: string;
+  groupKey: "dev.dmGroup" | "dev.channelGroup";
   chatId: string;
 }
 
@@ -83,6 +94,7 @@ export function DevPanel({
   onNavigate,
   notify,
 }: DevPanelProps) {
+  const { t, plural, locale } = useI18n();
   const [tab, setTab] = useState<DevTab>("overview");
   const [info, setInfo] = useState<DevInfo | null>(null);
   const [infoError, setInfoError] = useState<string | null>(null);
@@ -162,7 +174,7 @@ export function DevPanel({
         id: contact.id,
         chatId: contact.id,
         label: contact.displayName,
-        group: "Личные сообщения",
+        groupKey: "dev.dmGroup",
       });
     }
     for (const server of workspace.servers) {
@@ -173,7 +185,7 @@ export function DevPanel({
           id: channel.id,
           chatId: channel.id,
           label: `${server.name} / #${channel.name}`,
-          group: "Каналы сообществ",
+          groupKey: "dev.channelGroup",
         });
       }
     }
@@ -195,11 +207,10 @@ export function DevPanel({
 
   const participants: { id: string; name: string }[] = useMemo(() => {
     if (!selectedChat) return [];
+    const you = ` (${t("dev.you")})`;
     if (selectedChat.type === "dm") {
       const contact = workspace.contacts.find((item) => item.id === selectedChat.chatId);
-      const list = [
-        { id: workspace.profile.id, name: `${workspace.profile.displayName} (вы)` },
-      ];
+      const list = [{ id: workspace.profile.id, name: `${workspace.profile.displayName}${you}` }];
       if (contact) list.push({ id: contact.id, name: contact.displayName });
       return list;
     }
@@ -209,9 +220,9 @@ export function DevPanel({
     if (!server) return [];
     return server.members.map((member) => ({
       id: member.id,
-      name: `${member.displayName}${member.id === workspace.profile.id ? " (вы)" : ""}`,
+      name: `${member.displayName}${member.id === workspace.profile.id ? you : ""}`,
     }));
-  }, [selectedChat, workspace.contacts, workspace.profile, workspace.servers]);
+  }, [selectedChat, workspace.contacts, workspace.profile, workspace.servers, t]);
 
   useEffect(() => {
     if (participants.length === 0) {
@@ -239,9 +250,9 @@ export function DevPanel({
   const groupedChats = useMemo(() => {
     const groups = new Map<string, DevChat[]>();
     for (const chat of chats) {
-      const list = groups.get(chat.group) ?? [];
+      const list = groups.get(chat.groupKey) ?? [];
       list.push(chat);
-      groups.set(chat.group, list);
+      groups.set(chat.groupKey, list);
     }
     return [...groups.entries()];
   }, [chats]);
@@ -268,7 +279,7 @@ export function DevPanel({
     setContactError(null);
     const name = newContactName.trim();
     if (name.length < 2) {
-      setContactError("Имя должно содержать минимум 2 символа");
+      setContactError(t("dev.nameMin"));
       return;
     }
     setContactBusy(true);
@@ -276,7 +287,9 @@ export function DevPanel({
       const color = AVATAR_COLORS[Math.floor(Math.random() * AVATAR_COLORS.length)];
       const ws = await api.createContact({
         displayName: name,
-        username: newContactUsername.trim().replace(/^@/, "") || name.toLowerCase().replace(/\s+/g, "_"),
+        username:
+          newContactUsername.trim().replace(/^@/, "") ||
+          name.toLowerCase().replace(/\s+/g, "_"),
         status: newContactStatus,
         customStatus: "",
         avatarColor: color,
@@ -286,7 +299,7 @@ export function DevPanel({
       onWorkspaceChange(ws);
       setNewContactName("");
       setNewContactUsername("");
-      notify(`Контакт «${name}» создан`, "success");
+      notify(t("dev.contactCreated", { name }), "success");
       void refreshInfo();
     } catch (err) {
       setContactError(getErrorMessage(err));
@@ -297,13 +310,13 @@ export function DevPanel({
 
   const deleteContact = (id: string, name: string) => {
     setConfirm({
-      title: "Удалить контакт?",
-      message: `Контакт «${name}» и вся переписка с ним будут удалены из рабочего пространства.`,
-      confirmLabel: "Удалить",
+      title: t("dev.contactDeleteTitle"),
+      message: t("dev.contactDeleteText", { name }),
+      confirmLabel: t("dev.contactDeleteLabel"),
       action: async () => {
         const ws = await api.deleteContact(id);
         onWorkspaceChange(ws);
-        notify(`Контакт «${name}» удалён`, "success");
+        notify(t("dev.contactDeleted", { name }), "success");
         void refreshInfo();
       },
     });
@@ -315,7 +328,7 @@ export function DevPanel({
     setServerError(null);
     const name = newServerName.trim();
     if (name.length < 2) {
-      setServerError("Название должно содержать минимум 2 символа");
+      setServerError(t("dev.serverNameMin"));
       return;
     }
     setServerBusy(true);
@@ -324,11 +337,11 @@ export function DevPanel({
         name,
         iconEmoji: "💬",
         color: SERVER_COLORS[Math.floor(Math.random() * SERVER_COLORS.length)],
-        description: "Сообщество, созданное из панели разработчика.",
+        description: t("dev.serverDescription"),
       });
       onWorkspaceChange(ws);
       setNewServerName("");
-      notify(`Сообщество «${name}» создано`, "success");
+      notify(t("dev.serverCreated", { name }), "success");
       void refreshInfo();
     } catch (err) {
       setServerError(getErrorMessage(err));
@@ -339,13 +352,13 @@ export function DevPanel({
 
   const deleteServer = (id: string, name: string) => {
     setConfirm({
-      title: "Удалить сообщество?",
-      message: `Сообщество «${name}» со всеми каналами и сообщениями будет удалено без возможности восстановления.`,
-      confirmLabel: "Удалить сообщество",
+      title: t("dev.serverDeleteTitle"),
+      message: t("dev.serverDeleteText", { name }),
+      confirmLabel: t("dev.serverDeleteLabel"),
       action: async () => {
         const ws = await api.deleteServer(id);
         onWorkspaceChange(ws);
-        notify(`Сообщество «${name}» удалено`, "success");
+        notify(t("dev.serverDeleted", { name }), "success");
         void refreshInfo();
       },
     });
@@ -359,7 +372,13 @@ export function DevPanel({
       const ws = await api.createChannel(serverId, draft, "");
       onWorkspaceChange(ws);
       setChannelDrafts((prev) => ({ ...prev, [serverId]: "" }));
-      notify(`Канал #${draft.toLowerCase().replace(/\s+/g, "-")} создан в «${serverName}»`, "success");
+      notify(
+        t("dev.channelCreatedToast", {
+          name: draft.toLowerCase().replace(/\s+/g, "-"),
+          server: serverName,
+        }),
+        "success",
+      );
       void refreshInfo();
     } catch (err) {
       notify(getErrorMessage(err), "error");
@@ -370,13 +389,13 @@ export function DevPanel({
 
   const deleteChannel = (serverId: string, channelId: string, channelName: string) => {
     setConfirm({
-      title: "Удалить канал?",
-      message: `Канал #${channelName} и все его сообщения будут удалены.`,
-      confirmLabel: "Удалить канал",
+      title: t("dev.deleteChannelTitle"),
+      message: t("dev.deleteChannelText", { name: channelName }),
+      confirmLabel: t("dev.deleteChannelLabel"),
       action: async () => {
         const ws = await api.deleteChannel(serverId, channelId);
         onWorkspaceChange(ws);
-        notify(`Канал #${channelName} удалён`, "success");
+        notify(t("dev.channelDeleted", { name: channelName }), "success");
         void refreshInfo();
       },
     });
@@ -392,8 +411,8 @@ export function DevPanel({
       const ws = await api.devSendAs(selectedChat.type, selectedChat.chatId, authorId, content);
       onWorkspaceChange(ws);
       setDevContent("");
-      const author = participants.find((p) => p.id === authorId)?.name ?? "участника";
-      notify(`Сообщение отправлено от имени: ${author}`, "success");
+      const author = participants.find((p) => p.id === authorId)?.name ?? t("dev.unknownParticipant");
+      notify(t("dev.messageSentAs", { name: author }), "success");
       void refreshInfo();
     } catch (err) {
       notify(getErrorMessage(err), "error");
@@ -405,15 +424,15 @@ export function DevPanel({
   const clearChat = () => {
     if (!selectedChat) return;
     setConfirm({
-      title: "Очистить переписку?",
-      message: `Все сообщения в «${selectedChat.label}» будут удалены. Сам контакт или канал останется.`,
-      confirmLabel: "Очистить",
+      title: t("dev.clearChatTitle"),
+      message: t("dev.clearChatText", { name: selectedChat.label }),
+      confirmLabel: t("dev.clearChatLabel"),
       action: async () => {
         setClearBusy(true);
         try {
           const ws = await api.devClearChat(selectedChat.type, selectedChat.chatId);
           onWorkspaceChange(ws);
-          notify("Переписка очищена", "success");
+          notify(t("dev.chatCleared"), "success");
           void refreshInfo();
         } finally {
           setClearBusy(false);
@@ -427,7 +446,7 @@ export function DevPanel({
     const run = async () => {
       const ws = await api.deleteMessage(selectedChat.type, selectedChat.chatId, messageId);
       onWorkspaceChange(ws);
-      notify("Сообщение удалено", "success");
+      notify(t("dev.messageDeleted"), "success");
       void refreshInfo();
     };
     run().catch((err) => notify(getErrorMessage(err), "error"));
@@ -439,7 +458,7 @@ export function DevPanel({
     try {
       const json = await api.devExportJson();
       setExported(json);
-      notify("JSON рабочего пространства сформирован", "success");
+      notify(t("dev.exportReady"), "success");
     } catch (err) {
       notify(getErrorMessage(err), "error");
     } finally {
@@ -450,7 +469,7 @@ export function DevPanel({
   const copyExport = async () => {
     if (!exported) return;
     const ok = await copyToClipboard(exported);
-    notify(ok ? "JSON скопирован в буфер обмена" : "Не удалось скопировать JSON", ok ? "success" : "error");
+    notify(ok ? t("dev.copied") : t("dev.copyFailed"), ok ? "success" : "error");
   };
 
   const downloadExport = () => {
@@ -465,9 +484,9 @@ export function DevPanel({
       link.click();
       document.body.removeChild(link);
       window.setTimeout(() => URL.revokeObjectURL(url), 1500);
-      notify("Файл экспорта сохранён", "success");
+      notify(t("dev.exportSaved"), "success");
     } catch {
-      notify("Не удалось сохранить файл — скопируйте JSON вручную", "error");
+      notify(t("dev.exportSaveFailed"), "error");
     }
   };
 
@@ -477,9 +496,9 @@ export function DevPanel({
     reader.onload = () => {
       setImportText(String(reader.result ?? ""));
       setImportError(null);
-      notify(`Файл «${file.name}» загружен в поле импорта`, "info");
+      notify(t("dev.fileLoaded", { name: file.name }), "info");
     };
-    reader.onerror = () => setImportError("Не удалось прочитать файл");
+    reader.onerror = () => setImportError(t("dev.fileReadFailed"));
     reader.readAsText(file);
   };
 
@@ -488,14 +507,13 @@ export function DevPanel({
     setImportError(null);
     const json = importText.trim();
     if (!json) {
-      setImportError("Вставьте JSON или выберите файл экспорта");
+      setImportError(t("dev.importEmpty"));
       return;
     }
     setConfirm({
-      title: "Импортировать данные?",
-      message:
-        "Текущее рабочее пространство (контакты, сообщества, сообщения и настройки) будет заменено содержимым JSON. Профиль и пароль останутся прежними.",
-      confirmLabel: "Импортировать",
+      title: t("dev.importTitle"),
+      message: t("dev.importText"),
+      confirmLabel: t("dev.importLabel"),
       action: async () => {
         setImportBusy(true);
         try {
@@ -503,7 +521,7 @@ export function DevPanel({
           onWorkspaceChange(ws);
           setImportText("");
           setExported("");
-          notify("Рабочее пространство импортировано", "success");
+          notify(t("dev.imported"), "success");
           void refreshInfo();
         } catch (err) {
           setImportError(getErrorMessage(err));
@@ -517,17 +535,16 @@ export function DevPanel({
 
   const resetWorkspace = () => {
     setConfirm({
-      title: "Сбросить рабочее пространство?",
-      message:
-        "Все контакты, сообщества, каналы и сообщения будут заменены стартовым демо-набором. Профиль и настройки сохранятся.",
-      confirmLabel: "Сбросить",
+      title: t("dev.resetTitle"),
+      message: t("dev.resetText"),
+      confirmLabel: t("dev.resetLabel"),
       action: async () => {
         setResetBusy(true);
         try {
           const ws = await api.devResetWorkspace();
           onWorkspaceChange(ws);
           setExported("");
-          notify("Рабочее пространство сброшено к стартовому набору", "success");
+          notify(t("dev.resetDone"), "success");
           void refreshInfo();
         } finally {
           setResetBusy(false);
@@ -538,12 +555,12 @@ export function DevPanel({
 
   const deleteAccount = (id: string, name: string) => {
     setConfirm({
-      title: "Удалить аккаунт?",
-      message: `Аккаунт «${name}» и всё его рабочее пространство будут удалены с устройства.`,
-      confirmLabel: "Удалить аккаунт",
+      title: t("dev.deleteAccountTitle"),
+      message: t("dev.deleteAccountText", { name }),
+      confirmLabel: t("dev.deleteAccount"),
       action: async () => {
         await api.devDeleteAccount(id);
-        notify(`Аккаунт «${name}» удалён`, "success");
+        notify(t("dev.accountDeleted"), "success");
         void refreshInfo();
       },
     });
@@ -565,42 +582,42 @@ export function DevPanel({
           <span className="dev-stat-icon dev-stat-orange">
             <Users size={18} />
           </span>
-          <span className="dev-stat-label">Контакты</span>
+          <span className="dev-stat-label">{t("dev.contactsCount")}</span>
           <b>{statContacts}</b>
         </div>
         <div className="dev-stat">
           <span className="dev-stat-icon dev-stat-blue">
             <ServerIcon size={18} />
           </span>
-          <span className="dev-stat-label">Сообщества</span>
+          <span className="dev-stat-label">{t("dev.serversCount")}</span>
           <b>{statServers}</b>
         </div>
         <div className="dev-stat">
           <span className="dev-stat-icon dev-stat-violet">
             <Hash size={18} />
           </span>
-          <span className="dev-stat-label">Каналы</span>
+          <span className="dev-stat-label">{t("dev.channelsCount")}</span>
           <b>{statChannels}</b>
         </div>
         <div className="dev-stat">
           <span className="dev-stat-icon dev-stat-green">
             <MessageSquare size={18} />
           </span>
-          <span className="dev-stat-label">Сообщения</span>
+          <span className="dev-stat-label">{t("dev.messagesCount")}</span>
           <b>{statMessages}</b>
         </div>
       </div>
 
       <section className="dev-section">
         <div className="dev-section-head">
-          <h4>Среда выполнения</h4>
+          <h4>{t("dev.runtime")}</h4>
           <button
             type="button"
             className="dev-icon-btn"
             onClick={() => void refreshInfo()}
             disabled={infoBusy}
-            title="Обновить данные"
-            aria-label="Обновить данные"
+            title={t("dev.refresh")}
+            aria-label={t("dev.refresh")}
           >
             <RefreshCw size={15} className={infoBusy ? "spin" : ""} />
           </button>
@@ -613,20 +630,32 @@ export function DevPanel({
         )}
         <div className="dev-kv-grid">
           <div className="dev-kv">
-            <span>Версия приложения</span>
+            <span>{t("dev.appVersion")}</span>
             <b>{info ? `v${info.appVersion}` : "—"}</b>
           </div>
           <div className="dev-kv">
-            <span>Бэкенд</span>
+            <span>{t("dev.backend")}</span>
             <b>{info?.backend ?? "—"}</b>
           </div>
           <div className="dev-kv">
-            <span>Платформа</span>
+            <span>{t("dev.platform")}</span>
             <b>{info ? `${info.platform} · ${info.arch}` : "—"}</b>
           </div>
           <div className="dev-kv">
-            <span>Размер хранилища</span>
+            <span>{t("dev.storage")}</span>
             <b>{info ? formatBytes(info.storageBytes) : "—"}</b>
+          </div>
+          <div className="dev-kv">
+            <span>{t("dev.storeVersion")}</span>
+            <b>{info ? `v${info.storeVersion}` : "—"}</b>
+          </div>
+          <div className="dev-kv">
+            <span>{t("dev.mediaCount")}</span>
+            <b>{info ? info.mediaCount : "—"}</b>
+          </div>
+          <div className="dev-kv">
+            <span>{t("dev.backupsCount")}</span>
+            <b>{info ? info.backupsCount : "—"}</b>
           </div>
         </div>
         {info && (
@@ -638,10 +667,13 @@ export function DevPanel({
               className="dev-icon-btn"
               onClick={async () => {
                 const ok = await copyToClipboard(info.dataPath);
-                notify(ok ? "Путь к данным скопирован" : "Не удалось скопировать путь", ok ? "success" : "error");
+                notify(
+                  ok ? t("dev.pathCopied") : t("dev.pathCopyFailed"),
+                  ok ? "success" : "error",
+                );
               }}
-              title="Скопировать путь"
-              aria-label="Скопировать путь к данным"
+              title={t("dev.copyPath")}
+              aria-label={t("dev.copyPath")}
             >
               <Copy size={14} />
             </button>
@@ -651,7 +683,7 @@ export function DevPanel({
 
       <section className="dev-section">
         <div className="dev-section-head">
-          <h4>Аккаунты на устройстве</h4>
+          <h4>{t("dev.accountsOnDevice")}</h4>
           <span className="dev-count-badge">{info?.accounts.length ?? 1}</span>
         </div>
         <div className="dev-account-list">
@@ -661,13 +693,13 @@ export function DevPanel({
               <div className="dev-account-info">
                 <div className="dev-account-name">
                   <b>{account.displayName}</b>
-                  {account.isCurrent && <span className="chip-accent">Текущий</span>}
+                  {account.isCurrent && <span className="chip-accent">{t("dev.current")}</span>}
                 </div>
                 <span className="dev-account-meta">
                   @{account.username} · {account.contactsCount}{" "}
-                  {pluralize(account.contactsCount, "контакт", "контакта", "контактов")} ·{" "}
-                  {account.serversCount} {pluralize(account.serversCount, "сообщество", "сообщества", "сообществ")} ·{" "}
-                  {account.messagesCount} {pluralize(account.messagesCount, "сообщение", "сообщения", "сообщений")}
+                  {plural("dev.unit.contact", account.contactsCount)} · {account.serversCount}{" "}
+                  {plural("dev.unit.community", account.serversCount)} · {account.messagesCount}{" "}
+                  {plural("dev.unit.message", account.messagesCount)}
                 </span>
               </div>
               {!account.isCurrent && (
@@ -675,8 +707,8 @@ export function DevPanel({
                   type="button"
                   className="dev-icon-btn dev-icon-btn-danger"
                   onClick={() => deleteAccount(account.id, account.displayName)}
-                  title="Удалить аккаунт"
-                  aria-label={`Удалить аккаунт ${account.displayName}`}
+                  title={t("dev.deleteAccount")}
+                  aria-label={t("dev.deleteAccountAria", { name: account.displayName })}
                 >
                   <Trash2 size={15} />
                 </button>
@@ -684,12 +716,10 @@ export function DevPanel({
             </div>
           ))}
           {info && info.accounts.length === 0 && (
-            <div className="dev-empty">Нет данных об аккаунтах</div>
+            <div className="dev-empty">{t("dev.accountsEmpty")}</div>
           )}
         </div>
-        <p className="dev-hint">
-          Текущий аккаунт удалить нельзя. Переключение между аккаунтами — через выход и вход.
-        </p>
+        <p className="dev-hint">{t("dev.accountsNote")}</p>
       </section>
     </div>
   );
@@ -698,7 +728,7 @@ export function DevPanel({
     <div className="dev-pane">
       <section className="dev-section">
         <div className="dev-section-head">
-          <h4>Быстрое создание контакта</h4>
+          <h4>{t("dev.contacts")}</h4>
         </div>
         <form className="dev-inline-form" onSubmit={createContact} noValidate>
           <div className="dev-inline-row">
@@ -707,17 +737,19 @@ export function DevPanel({
               type="text"
               value={newContactName}
               onChange={(event) => setNewContactName(event.target.value)}
-              placeholder="Отображаемое имя"
-              aria-label="Отображаемое имя нового контакта"
+              placeholder={t("dev.contactNamePlaceholder")}
+              aria-label={t("dev.contactNameAria")}
               maxLength={32}
             />
             <input
               className="text-input"
               type="text"
               value={newContactUsername}
-              onChange={(event) => setNewContactUsername(event.target.value.replace(/\s+/g, "").replace(/^@/, ""))}
-              placeholder="username (необязательно)"
-              aria-label="Имя пользователя нового контакта"
+              onChange={(event) =>
+                setNewContactUsername(event.target.value.replace(/\s+/g, "").replace(/^@/, ""))
+              }
+              placeholder={t("dev.contactUsernamePlaceholder")}
+              aria-label={t("dev.contactUsernameAria")}
               maxLength={20}
               spellCheck={false}
             />
@@ -727,17 +759,17 @@ export function DevPanel({
               className="select-input"
               value={newContactStatus}
               onChange={(event) => setNewContactStatus(event.target.value as UserStatus)}
-              aria-label="Статус нового контакта"
+              aria-label={t("dev.contactStatusAria")}
             >
               {CONTACT_STATUSES.map((meta) => (
                 <option key={meta.id} value={meta.id}>
-                  {meta.label}
+                  {t(meta.labelKey)}
                 </option>
               ))}
             </select>
             <button type="submit" className="btn btn-primary btn-sm" disabled={contactBusy}>
               {contactBusy ? <Loader2 size={15} className="spin" /> : <UserPlus size={15} />}
-              Создать контакт
+              {t("dev.createContact")}
             </button>
           </div>
           {contactError && (
@@ -751,11 +783,11 @@ export function DevPanel({
 
       <section className="dev-section">
         <div className="dev-section-head">
-          <h4>Контакты</h4>
+          <h4>{t("dev.contactsCount")}</h4>
           <span className="dev-count-badge">{workspace.contacts.length}</span>
         </div>
         {workspace.contacts.length === 0 ? (
-          <div className="dev-empty">Контактов пока нет — создайте первый выше.</div>
+          <div className="dev-empty">{t("dev.contactsEmpty")}</div>
         ) : (
           <div className="dev-list">
             {workspace.contacts.map((contact) => (
@@ -773,7 +805,7 @@ export function DevPanel({
                   <b>{contact.displayName}</b>
                   <span>
                     @{contact.username} · {contact.messages.length}{" "}
-                    {pluralize(contact.messages.length, "сообщение", "сообщения", "сообщений")}
+                    {plural("dev.unit.message", contact.messages.length)}
                   </span>
                 </div>
                 <div className="dev-row-actions">
@@ -781,8 +813,8 @@ export function DevPanel({
                     type="button"
                     className="dev-icon-btn"
                     onClick={() => navigateTo({ type: "dm", id: contact.id })}
-                    title="Открыть диалог"
-                    aria-label={`Открыть диалог: ${contact.displayName}`}
+                    title={t("dev.openDialog")}
+                    aria-label={t("dev.openDialogAria", { name: contact.displayName })}
                   >
                     <MessageSquare size={15} />
                   </button>
@@ -790,8 +822,8 @@ export function DevPanel({
                     type="button"
                     className="dev-icon-btn dev-icon-btn-danger"
                     onClick={() => deleteContact(contact.id, contact.displayName)}
-                    title="Удалить контакт"
-                    aria-label={`Удалить контакт: ${contact.displayName}`}
+                    title={t("dev.contactDeleteLabel")}
+                    aria-label={t("dev.deleteContactAria", { name: contact.displayName })}
                   >
                     <Trash2 size={15} />
                   </button>
@@ -808,7 +840,7 @@ export function DevPanel({
     <div className="dev-pane">
       <section className="dev-section">
         <div className="dev-section-head">
-          <h4>Создать сообщество</h4>
+          <h4>{t("dev.createServer")}</h4>
         </div>
         <form className="dev-inline-form" onSubmit={createServer} noValidate>
           <div className="dev-inline-row">
@@ -817,13 +849,13 @@ export function DevPanel({
               type="text"
               value={newServerName}
               onChange={(event) => setNewServerName(event.target.value)}
-              placeholder="Название сообщества"
-              aria-label="Название нового сообщества"
+              placeholder={t("dev.newServerPlaceholder")}
+              aria-label={t("dev.newServerPlaceholder")}
               maxLength={36}
             />
             <button type="submit" className="btn btn-primary btn-sm" disabled={serverBusy}>
               {serverBusy ? <Loader2 size={15} className="spin" /> : <Plus size={15} />}
-              Создать
+              {t("dev.create")}
             </button>
           </div>
           {serverError && (
@@ -837,11 +869,11 @@ export function DevPanel({
 
       <section className="dev-section">
         <div className="dev-section-head">
-          <h4>Сообщества и каналы</h4>
+          <h4>{t("dev.servers")}</h4>
           <span className="dev-count-badge">{workspace.servers.length}</span>
         </div>
         {workspace.servers.length === 0 ? (
-          <div className="dev-empty">Сообществ пока нет.</div>
+          <div className="dev-empty">{t("dev.serversEmpty")}</div>
         ) : (
           <div className="dev-server-list">
             {workspace.servers.map((server) => {
@@ -862,10 +894,10 @@ export function DevPanel({
                         <b>{server.name}</b>
                         <span>
                           {server.channels.length}{" "}
-                          {pluralize(server.channels.length, "канал", "канала", "каналов")} ·{" "}
+                          {plural("dev.unit.channel", server.channels.length)} ·{" "}
                           {server.members.length}{" "}
-                          {pluralize(server.members.length, "участник", "участника", "участников")} · код:{" "}
-                          {server.inviteCode}
+                          {plural("dev.unit.member", server.members.length)} ·{" "}
+                          {t("dev.inviteCodeLabel", { code: server.inviteCode })}
                         </span>
                       </span>
                       {open ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
@@ -874,8 +906,8 @@ export function DevPanel({
                       type="button"
                       className="dev-icon-btn dev-icon-btn-danger"
                       onClick={() => deleteServer(server.id, server.name)}
-                      title="Удалить сообщество"
-                      aria-label={`Удалить сообщество ${server.name}`}
+                      title={t("dev.serverDeleteLabel")}
+                      aria-label={t("dev.deleteServerAria", { name: server.name })}
                     >
                       <Trash2 size={15} />
                     </button>
@@ -888,7 +920,7 @@ export function DevPanel({
                           <span className="dev-channel-name">{channel.name}</span>
                           <span className="dev-channel-count">
                             {channel.messages.length}{" "}
-                            {pluralize(channel.messages.length, "сообщение", "сообщения", "сообщений")}
+                            {plural("dev.unit.message", channel.messages.length)}
                           </span>
                           <button
                             type="button"
@@ -896,8 +928,8 @@ export function DevPanel({
                             onClick={() =>
                               navigateTo({ type: "channel", serverId: server.id, channelId: channel.id })
                             }
-                            title="Открыть канал"
-                            aria-label={`Открыть канал ${channel.name}`}
+                            title={t("dev.openChannel")}
+                            aria-label={t("dev.openChannelAria", { name: channel.name })}
                           >
                             <MessageSquare size={14} />
                           </button>
@@ -908,10 +940,10 @@ export function DevPanel({
                             disabled={server.channels.length <= 1}
                             title={
                               server.channels.length <= 1
-                                ? "Нельзя удалить единственный канал"
-                                : "Удалить канал"
+                                ? t("dev.channelLast")
+                                : t("dev.deleteChannel")
                             }
-                            aria-label={`Удалить канал ${channel.name}`}
+                            aria-label={`${t("dev.deleteChannel")} ${channel.name}`}
                           >
                             <Trash2 size={14} />
                           </button>
@@ -931,8 +963,8 @@ export function DevPanel({
                               void addChannel(server.id, server.name);
                             }
                           }}
-                          placeholder="название-нового-канала"
-                          aria-label={`Название нового канала в ${server.name}`}
+                          placeholder={t("dev.newChannelPlaceholder")}
+                          aria-label={t("dev.newChannelAria", { name: server.name })}
                           maxLength={32}
                           spellCheck={false}
                         />
@@ -947,7 +979,7 @@ export function DevPanel({
                           ) : (
                             <Plus size={14} />
                           )}
-                          Канал
+                          {t("dev.channelButton")}
                         </button>
                       </div>
                     </div>
@@ -962,16 +994,17 @@ export function DevPanel({
   );
 
   const renderMessages = () => {
-    const authorName = participants.find((p) => p.id === authorId)?.name ?? "участника";
+    const authorName =
+      participants.find((p) => p.id === authorId)?.name ?? t("dev.unknownParticipant");
     return (
       <div className="dev-pane">
         <section className="dev-section">
           <div className="dev-section-head">
-            <h4>Симулятор переписки</h4>
+            <h4>{t("dev.messages")}</h4>
           </div>
           <div className="field-group">
             <label className="field-label" htmlFor="dev-chat-select">
-              Чат
+              {t("dev.chat")}
             </label>
             <select
               id="dev-chat-select"
@@ -979,9 +1012,9 @@ export function DevPanel({
               value={selectedChat?.key ?? ""}
               onChange={(event) => setChatKey(event.target.value)}
             >
-              {chats.length === 0 && <option value="">Нет доступных чатов</option>}
-              {groupedChats.map(([group, items]) => (
-                <optgroup key={group} label={group}>
+              {chats.length === 0 && <option value="">{t("dev.noChats")}</option>}
+              {groupedChats.map(([groupKey, items]) => (
+                <optgroup key={groupKey} label={t(groupKey)}>
                   {items.map((chat) => (
                     <option key={chat.key} value={chat.key}>
                       {chat.label}
@@ -995,7 +1028,7 @@ export function DevPanel({
           <form className="dev-send-form" onSubmit={sendAs} noValidate>
             <div className="field-group">
               <label className="field-label" htmlFor="dev-author-select">
-                Автор сообщения
+                {t("dev.authorLabel")}
               </label>
               <select
                 id="dev-author-select"
@@ -1013,14 +1046,14 @@ export function DevPanel({
             </div>
             <div className="field-group">
               <label className="field-label" htmlFor="dev-message-text">
-                Текст сообщения
+                {t("dev.messageText")}
               </label>
               <textarea
                 id="dev-message-text"
                 className="text-area"
                 value={devContent}
                 onChange={(event) => setDevContent(event.target.value)}
-                placeholder={`Напишите от имени: ${authorName}`}
+                placeholder={t("dev.writeAs", { name: authorName })}
                 rows={3}
                 maxLength={4000}
                 disabled={!selectedChat}
@@ -1033,7 +1066,7 @@ export function DevPanel({
                 disabled={sendBusy || !selectedChat || !devContent.trim() || !authorId}
               >
                 {sendBusy ? <Loader2 size={15} className="spin" /> : <Send size={15} />}
-                Отправить от имени автора
+                {t("dev.sendAs")}
               </button>
               <button
                 type="button"
@@ -1042,22 +1075,20 @@ export function DevPanel({
                 disabled={!selectedChat || clearBusy || selectedMessages.length === 0}
               >
                 <Eraser size={15} />
-                Очистить чат
+                {t("dev.clearChat")}
               </button>
             </div>
-            <p className="dev-hint">
-              Сообщение от другого участника появится как входящее и увеличит счётчик непрочитанных.
-            </p>
+            <p className="dev-hint">{t("dev.sendHint")}</p>
           </form>
         </section>
 
         <section className="dev-section">
           <div className="dev-section-head">
-            <h4>Последние сообщения</h4>
+            <h4>{t("dev.recentMessages")}</h4>
             <span className="dev-count-badge">{selectedMessages.length}</span>
           </div>
           {selectedMessages.length === 0 ? (
-            <div className="dev-empty">В этом чате пока нет сообщений.</div>
+            <div className="dev-empty">{t("dev.noMessages")}</div>
           ) : (
             <div className="dev-message-list">
               {selectedMessages
@@ -1067,16 +1098,16 @@ export function DevPanel({
                   <div className="dev-message" key={message.id}>
                     <div className="dev-message-head">
                       <b style={{ color: message.authorColor }}>{message.authorName}</b>
-                      <span title={new Date(message.createdAt).toLocaleString("ru-RU")}>
+                      <span title={new Date(message.createdAt).toLocaleString(locale)}>
                         {formatDateSeparator(message.createdAt)}, {formatTime(message.createdAt)}
                       </span>
-                      {message.editedAt && <em>изменено</em>}
+                      {message.editedAt && <em>{t("dev.edited")}</em>}
                       <button
                         type="button"
                         className="dev-icon-btn dev-icon-btn-sm dev-icon-btn-danger"
                         onClick={() => deleteDevMessage(message.id)}
-                        title="Удалить сообщение"
-                        aria-label="Удалить сообщение"
+                        title={t("dev.deleteMessage")}
+                        aria-label={t("dev.deleteMessage")}
                       >
                         <Trash2 size={13} />
                       </button>
@@ -1095,26 +1126,28 @@ export function DevPanel({
     <div className="dev-pane">
       <section className="dev-section">
         <div className="dev-section-head">
-          <h4>Экспорт рабочего пространства</h4>
+          <h4>{t("dev.exportSection")}</h4>
         </div>
-        <p className="dev-text">
-          Сохраните контакты, сообщества, сообщения и настройки в JSON. Файл можно перенести на другое
-          устройство и импортировать обратно.
-        </p>
+        <p className="dev-text">{t("dev.exportSectionHint")}</p>
         <div className="dev-send-actions">
-          <button type="button" className="btn btn-secondary btn-sm" onClick={() => void doExport()} disabled={exportBusy}>
+          <button
+            type="button"
+            className="btn btn-secondary btn-sm"
+            onClick={() => void doExport()}
+            disabled={exportBusy}
+          >
             {exportBusy ? <Loader2 size={15} className="spin" /> : <FileJson size={15} />}
-            Сформировать JSON
+            {exportBusy ? t("dev.exporting") : t("dev.exportBuild")}
           </button>
           {exported && (
             <>
               <button type="button" className="btn btn-secondary btn-sm" onClick={() => void copyExport()}>
                 <Copy size={15} />
-                Копировать
+                {t("dev.copyJson")}
               </button>
               <button type="button" className="btn btn-primary btn-sm" onClick={downloadExport}>
                 <Download size={15} />
-                Скачать файл
+                {t("dev.downloadFile")}
               </button>
             </>
           )}
@@ -1125,7 +1158,7 @@ export function DevPanel({
             value={exported}
             readOnly
             rows={8}
-            aria-label="Экспортированный JSON"
+            aria-label={t("dev.exportAria")}
             spellCheck={false}
           />
         )}
@@ -1133,12 +1166,9 @@ export function DevPanel({
 
       <section className="dev-section">
         <div className="dev-section-head">
-          <h4>Импорт рабочего пространства</h4>
+          <h4>{t("dev.importSection")}</h4>
         </div>
-        <p className="dev-text">
-          Вставьте JSON экспорта или выберите файл. Импорт заменит текущие контакты, сообщества и
-          сообщения.
-        </p>
+        <p className="dev-text">{t("dev.importSectionHint")}</p>
         <textarea
           className="dev-json-area"
           value={importText}
@@ -1148,7 +1178,7 @@ export function DevPanel({
           }}
           placeholder='{ "profile": { ... }, "contacts": [ ... ], "servers": [ ... ] }'
           rows={6}
-          aria-label="JSON для импорта"
+          aria-label={t("dev.importAria")}
           spellCheck={false}
         />
         <input
@@ -1175,7 +1205,7 @@ export function DevPanel({
             disabled={importBusy}
           >
             <Upload size={15} />
-            Выбрать файл
+            {t("dev.chooseFile")}
           </button>
           <button
             type="button"
@@ -1184,22 +1214,19 @@ export function DevPanel({
             disabled={importBusy || !importText.trim()}
           >
             {importBusy ? <Loader2 size={15} className="spin" /> : <Upload size={15} />}
-            Импортировать
+            {importBusy ? t("dev.importing") : t("dev.importLabel")}
           </button>
         </div>
       </section>
 
       <section className="dev-section dev-section-danger">
         <div className="dev-section-head">
-          <h4>Опасная зона</h4>
+          <h4>{t("dev.dangerZone")}</h4>
         </div>
-        <p className="dev-text">
-          Сброс вернёт стартовый демо-набор данных: 5 контактов и 3 сообщества. Ваш профиль, пароль и
-          настройки внешнего вида останутся без изменений.
-        </p>
+        <p className="dev-text">{t("dev.dangerText")}</p>
         <button type="button" className="btn btn-danger btn-sm" onClick={resetWorkspace} disabled={resetBusy}>
           {resetBusy ? <Loader2 size={15} className="spin" /> : <RotateCcw size={15} />}
-          Сбросить рабочее пространство
+          {t("dev.reset")}
         </button>
       </section>
     </div>
@@ -1213,7 +1240,7 @@ export function DevPanel({
           if (event.target === event.currentTarget) onClose();
         }}
       >
-        <aside className="dev-panel" role="dialog" aria-modal="true" aria-label="Панель разработчика">
+        <aside className="dev-panel" role="dialog" aria-modal="true" aria-label={t("dev.title")}>
           <header className="dev-head">
             <div className="dev-head-main">
               <span className="dev-head-icon">
@@ -1221,23 +1248,23 @@ export function DevPanel({
               </span>
               <div>
                 <h3>
-                  Панель разработчика <span className="chip-dev">DEV</span>
+                  {t("dev.title")} <span className="chip-dev">DEV</span>
                 </h3>
-                <p>Управление локальными данными и симуляция активности</p>
+                <p>{t("dev.subtitle")}</p>
               </div>
             </div>
             <button
               type="button"
               className="modal-close"
               onClick={onClose}
-              aria-label="Закрыть панель разработчика"
-              title="Закрыть (Esc)"
+              aria-label={t("dev.close")}
+              title={`${t("common.close")} (Esc)`}
             >
               <X size={19} />
             </button>
           </header>
 
-          <nav className="dev-tabs" role="tablist" aria-label="Разделы панели разработчика">
+          <nav className="dev-tabs" role="tablist" aria-label={t("dev.tabsAria")}>
             {DEV_TABS.map((item) => (
               <button
                 key={item.id}
@@ -1248,7 +1275,7 @@ export function DevPanel({
                 onClick={() => setTab(item.id)}
               >
                 {item.icon}
-                {item.label}
+                {t(item.labelKey)}
               </button>
             ))}
           </nav>
@@ -1264,11 +1291,12 @@ export function DevPanel({
           <footer className="dev-foot">
             <span className="dev-foot-dot" />
             <span>
-              <Activity size={13} /> Rust {info?.appVersion ?? "0.1.0"} · Tauri 2 · локальное хранилище
+              <Activity size={13} />{" "}
+              {t("dev.footerStack", { version: info?.appVersion ?? APP_VERSION })}
             </span>
             <span className="dev-foot-spacer" />
             <span>
-              <Save size={13} /> Все изменения сохраняются автоматически
+              <Save size={13} /> {t("dev.footerSaved")}
             </span>
           </footer>
         </aside>

@@ -1,6 +1,7 @@
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { Minus, Square, WifiOff, X } from "lucide-react";
 import { isTauri } from "../lib/api";
+import { useI18n } from "../lib/i18n";
 import { LogoMark } from "./Logo";
 
 interface TitleBarProps {
@@ -17,6 +18,7 @@ async function withWindow(action: (win: ReturnType<typeof getCurrentWindow>) => 
 }
 
 export function TitleBar({ context }: TitleBarProps) {
+  const { t } = useI18n();
   const handleDoubleClick = () => {
     void withWindow((win) => win.toggleMaximize());
   };
@@ -39,17 +41,21 @@ export function TitleBar({ context }: TitleBarProps) {
         </div>
       )}
       <div className="titlebar-spacer" data-tauri-drag-region />
-      <div className="titlebar-mode" data-tauri-drag-region title="Все данные хранятся локально">
+      <div
+        className="titlebar-mode"
+        data-tauri-drag-region
+        title={t("title.offlineHint")}
+      >
         <span className="titlebar-mode-dot" />
         <WifiOff size={12} />
-        <span data-tauri-drag-region>Локальный режим</span>
+        <span data-tauri-drag-region>{t("title.localMode")}</span>
       </div>
       <div className="window-controls">
         <button
           type="button"
           className="window-btn"
-          aria-label="Свернуть окно"
-          title="Свернуть"
+          aria-label={t("title.minimize")}
+          title={t("title.minimize")}
           onClick={() => void withWindow((win) => win.minimize())}
         >
           <Minus size={15} />
@@ -57,8 +63,8 @@ export function TitleBar({ context }: TitleBarProps) {
         <button
           type="button"
           className="window-btn"
-          aria-label="Развернуть окно"
-          title="Развернуть"
+          aria-label={t("title.maximize")}
+          title={t("title.maximize")}
           onClick={() => void withWindow((win) => win.toggleMaximize())}
         >
           <Square size={11.5} />
@@ -66,8 +72,8 @@ export function TitleBar({ context }: TitleBarProps) {
         <button
           type="button"
           className="window-btn window-btn-close"
-          aria-label="Закрыть окно"
-          title="Закрыть"
+          aria-label={t("title.close")}
+          title={t("title.closeToTray")}
           onClick={() => void withWindow((win) => win.close())}
         >
           <X size={16} />

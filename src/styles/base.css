@@ -1541,3 +1541,138 @@ code {
   font-size: 12.5px;
   color: var(--text-2);
 }
+
+/* --------------------------------------------------------------------------
+   Beta 0.2: вспомогательные классы, баннеры, контекстное меню
+   -------------------------------------------------------------------------- */
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.form-banner-info {
+  color: #a5c8ff;
+  background: rgba(59, 130, 246, 0.1);
+  border-color: rgba(59, 130, 246, 0.28);
+}
+
+.toast-action {
+  flex: 0 0 auto;
+  border: none;
+  border-radius: 7px;
+  padding: 4px 8px;
+  background: rgba(var(--accent-rgb), 0.16);
+  color: var(--accent);
+  font-size: 11.5px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 0.12s ease;
+}
+
+.toast-action:hover {
+  background: rgba(var(--accent-rgb), 0.26);
+}
+
+.context-menu {
+  position: fixed;
+  z-index: 1200;
+  min-width: 208px;
+  max-width: 300px;
+  padding: 5px;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  border-radius: 12px;
+  background: #1c1c28;
+  border: 1px solid var(--border-strong);
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.62), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  outline: none;
+  animation: pop-in 0.12s ease both;
+  transform-origin: top left;
+}
+
+.context-menu-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 7px 9px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-2);
+  font-size: 12.5px;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.1s ease, color 0.1s ease;
+}
+
+.context-menu-item.is-active:not(:disabled),
+.context-menu-item:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.075);
+  color: var(--text);
+}
+
+.context-menu-item:disabled {
+  opacity: 0.38;
+  cursor: default;
+}
+
+.context-menu-item.is-danger {
+  color: #ff8a8d;
+}
+
+.context-menu-item.is-danger.is-active:not(:disabled),
+.context-menu-item.is-danger:hover:not(:disabled) {
+  background: rgba(242, 63, 67, 0.16);
+  color: #ffb3b5;
+}
+
+.context-menu-icon {
+  flex: 0 0 auto;
+  width: 16px;
+  height: 16px;
+  display: grid;
+  place-items: center;
+  color: inherit;
+  opacity: 0.85;
+}
+
+.context-menu-label {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.context-menu-shortcut {
+  flex: 0 0 auto;
+  padding-left: 12px;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--text-4);
+}
+
+.context-menu-sep {
+  height: 1px;
+  margin: 4px 6px;
+  background: var(--border-strong);
+}
+
+.context-menu-empty {
+  padding: 10px 12px;
+  text-align: center;
+  font-size: 12px;
+  color: var(--text-3);
+}

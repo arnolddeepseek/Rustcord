@@ -792,6 +792,54 @@
   flex: 0 0 auto;
 }
 
+/* ----------------------- Переключатель языка (Beta 0.2) ----------------------- */
+
+.auth-panel-top {
+  flex-wrap: wrap;
+}
+
+.auth-top-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.auth-lang-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--border);
+}
+
+.auth-lang-btn {
+  height: 23px;
+  padding: 0 7px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-3);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  transition: background 0.12s ease, color 0.12s ease;
+}
+
+.auth-lang-btn:hover {
+  color: var(--text);
+}
+
+.auth-lang-btn.is-active {
+  background: var(--accent-soft);
+  color: var(--accent);
+  box-shadow: inset 0 0 0 1px rgba(var(--accent-rgb), 0.28);
+}
+
 /* --------------------------- Адаптация по высоте --------------------------- */
 
 @media (max-width: 1180px) {

@@ -1,6 +1,7 @@
 import type { CSSProperties } from "react";
 import { STATUS_META } from "../lib/constants";
 import { initialsOf, mixHex } from "../lib/format";
+import { useI18n } from "../lib/i18n";
 
 interface AvatarProps {
   name: string;
@@ -25,6 +26,7 @@ export function Avatar({
   className = "",
   ring,
 }: AvatarProps) {
+  const { t } = useI18n();
   const light = mixHex(color, [255, 255, 255], 0.18);
   const dark = mixHex(color, [12, 12, 20], 0.38);
   const dotSize = Math.max(10, Math.round(size * 0.3));
@@ -53,7 +55,7 @@ export function Avatar({
             background: meta.color,
             boxShadow: `0 0 0 2.5px var(--avatar-ring, #111117)`,
           }}
-          title={meta.label}
+          title={t(meta.labelKey)}
         />
       )}
     </span>

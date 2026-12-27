@@ -16,12 +16,16 @@ import {
   Zap,
 } from "lucide-react";
 import { api, getErrorMessage } from "../lib/api";
-import type { Workspace } from "../types";
+import { APP_VERSION } from "../lib/constants";
+import { useI18n } from "../lib/i18n";
+import type { AppLanguage, Workspace } from "../types";
 import { LogoMark } from "./Logo";
 
 interface AuthScreenProps {
   onAuthenticated: (workspace: Workspace) => void;
   bootError?: string | null;
+  language: AppLanguage;
+  onLanguageChange: (language: AppLanguage) => void;
 }
 
 type Mode = "login" | "register";
@@ -53,7 +57,13 @@ function Field({
   );
 }
 
-export function AuthScreen({ onAuthenticated, bootError }: AuthScreenProps) {
+export function AuthScreen({
+  onAuthenticated,
+  bootError,
+  language,
+  onLanguageChange,
+}: AuthScreenProps) {
+  const { t, lang } = useI18n();
   const [mode, setMode] = useState<Mode>("login");
   const [loginIdentifier, setLoginIdentifier] = useState("");
   const [loginPassword, setLoginPassword] = useState("");
@@ -68,7 +78,7 @@ export function AuthScreen({ onAuthenticated, bootError }: AuthScreenProps) {
 
   useEffect(() => {
     setError(null);
-  }, [mode]);
+  }, [mode, language]);
 
   const switchMode = (next: Mode) => {
     if (busy) return;
@@ -82,29 +92,29 @@ export function AuthScreen({ onAuthenticated, bootError }: AuthScreenProps) {
 
     if (mode === "login") {
       if (!loginIdentifier.trim()) {
-        setError("Введите имя пользователя или e-mail");
+        setError(t("auth.errIdentifier"));
         return;
       }
       if (!loginPassword) {
-        setError("Введите пароль");
+        setError(t("auth.errPasswordRequired"));
         return;
       }
     } else {
       if (regName.trim().length < 2) {
-        setError("Отображаемое имя должно содержать минимум 2 символа");
+        setError(t("auth.errName"));
         return;
       }
       const username = regUsername.trim().replace(/^@/, "").toLowerCase();
       if (username.length < 3) {
-        setError("Имя пользователя должно содержать минимум 3 символа");
+        setError(t("auth.errUsername"));
         return;
       }
       if (regPassword.length < 6) {
-        setError("Пароль должен содержать минимум 6 символов");
+        setError(t("auth.errPassword"));
         return;
       }
       if (regPassword !== regConfirm) {
-        setError("Пароли не совпадают");
+        setError(t("auth.errPasswordMatch"));
         return;
       }
     }
@@ -118,6 +128,7 @@ export function AuthScreen({ onAuthenticated, bootError }: AuthScreenProps) {
               username: regUsername.trim().replace(/^@/, ""),
               displayName: regName.trim(),
               password: regPassword,
+              language: lang,
             });
       onAuthenticated(workspace);
     } catch (err) {
@@ -143,7 +154,7 @@ export function AuthScreen({ onAuthenticated, bootError }: AuthScreenProps) {
 
   return (
     <div className="auth">
-      <section className="auth-showcase" aria-label="О Rustcord">
+      <section className="auth-showcase" aria-label={t("auth.showcaseAria")}>
         <div className="auth-orb auth-orb-one" />
         <div className="auth-orb auth-orb-two" />
         <div className="auth-grid" />
@@ -155,24 +166,21 @@ export function AuthScreen({ onAuthenticated, bootError }: AuthScreenProps) {
               <span className="auth-brand-name">Rustcord</span>
               <span className="chip-beta">Beta</span>
             </div>
-            <span className="auth-brand-tag">Быстрый. Локальный. На Rust.</span>
+            <span className="auth-brand-tag">{t("auth.tagline")}</span>
           </div>
         </div>
 
         <div className="auth-hero">
           <div className="auth-eyebrow">
             <span className="eyebrow-pulse" />
-            Beta 0.1.0 уже доступна
+            {t("auth.eyebrow")}
           </div>
           <h1 className="auth-title">
-            Твоё сообщество.
+            {t("auth.titleA")}
             <br />
-            <span className="auth-title-accent">Без лишнего шума.</span>
+            <span className="auth-title-accent">{t("auth.titleB")}</span>
           </h1>
-          <p className="auth-lead">
-            Мессенджер и пространство для сообществ, которые открываются мгновенно и работают
-            офлайн. Ядро — на Rust, данные — только у тебя.
-          </p>
+          <p className="auth-lead">{t("auth.lead")}</p>
         </div>
 
         <div className="auth-preview" aria-hidden="true">
@@ -186,7 +194,7 @@ export function AuthScreen({ onAuthenticated, bootError }: AuthScreenProps) {
               <div className="preview-title">Rustcord HQ</div>
               <div className="preview-live">
                 <span />
-                локально
+                {t("auth.previewLocal")}
               </div>
             </div>
             <div className="preview-body">
@@ -201,8 +209,8 @@ export function AuthScreen({ onAuthenticated, bootError }: AuthScreenProps) {
               <div className="preview-chat">
                 <div className="preview-chat-head">
                   <Hash size={13} />
-                  <span>общий</span>
-                  <em>6 участников</em>
+                  <span>{t("auth.previewChannel")}</span>
+                  <em>{t("auth.previewMembers")}</em>
                 </div>
                 <div className="preview-msg">
                   <span className="preview-avatar preview-avatar-pink">🌸</span>
@@ -211,18 +219,18 @@ export function AuthScreen({ onAuthenticated, bootError }: AuthScreenProps) {
                       <b>Марина</b>
                       <span>10:14</span>
                     </div>
-                    <p>Бету уже можно тестировать? 🔥</p>
+                    <p>{t("auth.previewMsg1")}</p>
                   </div>
                 </div>
                 <div className="preview-msg">
                   <span className="preview-avatar preview-avatar-orange">🦀</span>
                   <div>
                     <div className="preview-msg-meta">
-                      <b>Ты</b>
-                      <span className="preview-role">Основатель</span>
+                      <b>{t("common.you")}</b>
+                      <span className="preview-role">{t("role.owner")}</span>
                       <span>10:16</span>
                     </div>
-                    <p>Да! Ядро на Rust — интерфейс просто летает ⚡</p>
+                    <p>{t("auth.previewMsg2")}</p>
                   </div>
                 </div>
                 <div className="preview-msg">
@@ -230,16 +238,16 @@ export function AuthScreen({ onAuthenticated, bootError }: AuthScreenProps) {
                   <div>
                     <div className="preview-msg-meta">
                       <b>Rustcord</b>
-                      <span className="preview-role">Бот</span>
+                      <span className="preview-role">{t("role.bot")}</span>
                       <span>10:17</span>
                     </div>
                     <p>
-                      DevTools открывается по <code>Ctrl + Shift + D</code>
+                      {t("auth.previewMsg3")} <code>Ctrl + Shift + D</code>
                     </p>
                   </div>
                 </div>
                 <div className="preview-composer">
-                  <span>Написать в #общий…</span>
+                  <span>{t("auth.previewComposer")}</span>
                   <i>
                     <ArrowRight size={12} />
                   </i>
@@ -252,8 +260,8 @@ export function AuthScreen({ onAuthenticated, bootError }: AuthScreenProps) {
               <Zap size={15} />
             </span>
             <div>
-              <b>0.4 с</b>
-              <span>холодный старт</span>
+              <b>{t("auth.previewSpeed")}</b>
+              <span>{t("auth.previewSpeedHint")}</span>
             </div>
           </div>
           <div className="preview-float preview-float-local">
@@ -261,8 +269,8 @@ export function AuthScreen({ onAuthenticated, bootError }: AuthScreenProps) {
               <ShieldCheck size={15} />
             </span>
             <div>
-              <b>Приватно</b>
-              <span>данные не покидают устройство</span>
+              <b>{t("auth.previewPrivate")}</b>
+              <span>{t("auth.previewPrivateHint")}</span>
             </div>
           </div>
         </div>
@@ -273,8 +281,8 @@ export function AuthScreen({ onAuthenticated, bootError }: AuthScreenProps) {
               <Zap size={17} />
             </span>
             <div>
-              <b>Мгновенный старт</b>
-              <span>Ядро на Rust и Tauri 2</span>
+              <b>{t("auth.featureFast")}</b>
+              <span>{t("auth.featureFastHint")}</span>
             </div>
           </div>
           <div className="auth-feature">
@@ -282,8 +290,8 @@ export function AuthScreen({ onAuthenticated, bootError }: AuthScreenProps) {
               <HardDrive size={17} />
             </span>
             <div>
-              <b>Полностью офлайн</b>
-              <span>Аккаунт и история — на устройстве</span>
+              <b>{t("auth.featureOffline")}</b>
+              <span>{t("auth.featureOfflineHint")}</span>
             </div>
           </div>
           <div className="auth-feature">
@@ -291,8 +299,8 @@ export function AuthScreen({ onAuthenticated, bootError }: AuthScreenProps) {
               <WifiOff size={17} />
             </span>
             <div>
-              <b>Ноль сети</b>
-              <span>Никаких внешних запросов</span>
+              <b>{t("auth.featureNoNet")}</b>
+              <span>{t("auth.featureNoNetHint")}</span>
             </div>
           </div>
         </div>
@@ -303,21 +311,50 @@ export function AuthScreen({ onAuthenticated, bootError }: AuthScreenProps) {
           <div className="auth-panel-top">
             <span className="auth-kicker">
               <span className="auth-kicker-dot" />
-              Локальный аккаунт
+              {t("auth.localAccount")}
             </span>
-            <span className="auth-version">v0.1.0 · Beta</span>
+            <div className="auth-top-actions">
+              <div
+                className="auth-lang-switch"
+                role="group"
+                aria-label={t("auth.language")}
+              >
+                <button
+                  type="button"
+                  className={`auth-lang-btn ${language === "ru" ? "is-active" : ""}`}
+                  onClick={() => onLanguageChange("ru")}
+                  aria-pressed={language === "ru"}
+                  title={t("auth.langRu")}
+                >
+                  RU
+                </button>
+                <button
+                  type="button"
+                  className={`auth-lang-btn ${language === "en" ? "is-active" : ""}`}
+                  onClick={() => onLanguageChange("en")}
+                  aria-pressed={language === "en"}
+                  title={t("auth.langEn")}
+                >
+                  EN
+                </button>
+              </div>
+              <span className="auth-version">v{APP_VERSION} · Beta</span>
+            </div>
           </div>
 
           <h2 className="auth-heading">
-            {mode === "login" ? "С возвращением" : "Создай свой Rustcord"}
+            {mode === "login" ? t("auth.welcomeBack") : t("auth.createTitle")}
           </h2>
           <p className="auth-subheading">
-            {mode === "login"
-              ? "Войди, чтобы продолжить общение с командой и сообществами."
-              : "Аккаунт создаётся за пару секунд и сразу получает готовое пространство."}
+            {mode === "login" ? t("auth.subLogin") : t("auth.subRegister")}
           </p>
 
-          <div className="auth-tabs" role="tablist" aria-label="Вход или регистрация" data-mode={mode}>
+          <div
+            className="auth-tabs"
+            role="tablist"
+            aria-label={t("auth.tabsAria")}
+            data-mode={mode}
+          >
             <span className="auth-tabs-thumb" aria-hidden="true" />
             <button
               type="button"
@@ -326,7 +363,7 @@ export function AuthScreen({ onAuthenticated, bootError }: AuthScreenProps) {
               className={`auth-tab ${mode === "login" ? "is-active" : ""}`}
               onClick={() => switchMode("login")}
             >
-              Вход
+              {t("auth.login")}
             </button>
             <button
               type="button"
@@ -335,7 +372,7 @@ export function AuthScreen({ onAuthenticated, bootError }: AuthScreenProps) {
               className={`auth-tab ${mode === "register" ? "is-active" : ""}`}
               onClick={() => switchMode("register")}
             >
-              Регистрация
+              {t("auth.register")}
             </button>
           </div>
 
@@ -349,35 +386,41 @@ export function AuthScreen({ onAuthenticated, bootError }: AuthScreenProps) {
           <form className="auth-form" onSubmit={submit} noValidate>
             {mode === "login" ? (
               <>
-                <Field id="login-identifier" label="Имя пользователя или e-mail" icon={<AtSign size={17} />}>
+                <Field
+                  id="login-identifier"
+                  label={t("auth.identifier")}
+                  icon={<AtSign size={17} />}
+                >
                   <input
                     id="login-identifier"
                     className="text-input"
                     type="text"
                     value={loginIdentifier}
                     onChange={(event) => setLoginIdentifier(event.target.value)}
-                    placeholder="demo или demo@rustcord.local"
+                    placeholder={t("auth.identifierPlaceholder")}
                     autoComplete="username"
                     autoCapitalize="none"
                     spellCheck={false}
                     autoFocus
                   />
                 </Field>
-                <Field id="login-password" label="Пароль" icon={<Lock size={17} />}>
+                <Field id="login-password" label={t("auth.password")} icon={<Lock size={17} />}>
                   <input
                     id="login-password"
                     className="text-input"
                     type={showLoginPassword ? "text" : "password"}
                     value={loginPassword}
                     onChange={(event) => setLoginPassword(event.target.value)}
-                    placeholder="Введи пароль"
+                    placeholder={t("auth.passwordPlaceholder")}
                     autoComplete="current-password"
                   />
                   <button
                     type="button"
                     className="field-action"
                     onClick={() => setShowLoginPassword((value) => !value)}
-                    aria-label={showLoginPassword ? "Скрыть пароль" : "Показать пароль"}
+                    aria-label={
+                      showLoginPassword ? t("auth.hidePassword") : t("auth.showPassword")
+                    }
                     tabIndex={-1}
                   >
                     {showLoginPassword ? <EyeOff size={17} /> : <Eye size={17} />}
@@ -387,27 +430,37 @@ export function AuthScreen({ onAuthenticated, bootError }: AuthScreenProps) {
             ) : (
               <>
                 <div className="auth-field-row">
-                  <Field id="reg-name" label="Отображаемое имя" icon={<UserRound size={17} />}>
+                  <Field
+                    id="reg-name"
+                    label={t("auth.displayName")}
+                    icon={<UserRound size={17} />}
+                  >
                     <input
                       id="reg-name"
                       className="text-input"
                       type="text"
                       value={regName}
                       onChange={(event) => setRegName(event.target.value)}
-                      placeholder="Например, Алекс"
+                      placeholder={t("auth.namePlaceholder")}
                       autoComplete="name"
                       maxLength={32}
                       autoFocus
                     />
                   </Field>
-                  <Field id="reg-username" label="Имя пользователя" icon={<AtSign size={17} />}>
+                  <Field
+                    id="reg-username"
+                    label={t("auth.username")}
+                    icon={<AtSign size={17} />}
+                  >
                     <input
                       id="reg-username"
                       className="text-input"
                       type="text"
                       value={regUsername}
-                      onChange={(event) => setRegUsername(event.target.value.replace(/\s+/g, ""))}
-                      placeholder="alex"
+                      onChange={(event) =>
+                        setRegUsername(event.target.value.replace(/\s+/g, ""))
+                      }
+                      placeholder={t("auth.usernamePlaceholder")}
                       autoComplete="username"
                       autoCapitalize="none"
                       spellCheck={false}
@@ -417,9 +470,9 @@ export function AuthScreen({ onAuthenticated, bootError }: AuthScreenProps) {
                 </div>
                 <Field
                   id="reg-password"
-                  label="Пароль"
+                  label={t("auth.password")}
                   icon={<Lock size={17} />}
-                  hint="Минимум 6 символов. Пароль хранится в виде хеша только на этом устройстве."
+                  hint={t("auth.passwordHint")}
                 >
                   <input
                     id="reg-password"
@@ -427,31 +480,37 @@ export function AuthScreen({ onAuthenticated, bootError }: AuthScreenProps) {
                     type={showRegPassword ? "text" : "password"}
                     value={regPassword}
                     onChange={(event) => setRegPassword(event.target.value)}
-                    placeholder="Придумай пароль"
+                    placeholder={t("auth.createPassword")}
                     autoComplete="new-password"
                   />
                   <button
                     type="button"
                     className="field-action"
                     onClick={() => setShowRegPassword((value) => !value)}
-                    aria-label={showRegPassword ? "Скрыть пароль" : "Показать пароль"}
+                    aria-label={
+                      showRegPassword ? t("auth.hidePassword") : t("auth.showPassword")
+                    }
                     tabIndex={-1}
                   >
                     {showRegPassword ? <EyeOff size={17} /> : <Eye size={17} />}
                   </button>
                 </Field>
-                <Field id="reg-confirm" label="Повтори пароль" icon={<Lock size={17} />}>
+                <Field
+                  id="reg-confirm"
+                  label={t("auth.confirmPassword")}
+                  icon={<Lock size={17} />}
+                >
                   <input
                     id="reg-confirm"
                     className="text-input"
                     type={showRegPassword ? "text" : "password"}
                     value={regConfirm}
                     onChange={(event) => setRegConfirm(event.target.value)}
-                    placeholder="Ещё раз"
+                    placeholder={t("auth.repeatPlaceholder")}
                     autoComplete="new-password"
                   />
                   {regConfirm.length > 0 && regConfirm === regPassword && (
-                    <span className="field-ok" aria-label="Пароли совпадают">
+                    <span className="field-ok" aria-label={t("auth.passwordsMatch")}>
                       <Check size={16} />
                     </span>
                   )}
@@ -471,7 +530,9 @@ export function AuthScreen({ onAuthenticated, bootError }: AuthScreenProps) {
                 <Loader2 size={18} className="spin" />
               ) : (
                 <>
-                  <span>{mode === "login" ? "Войти в аккаунт" : "Создать аккаунт"}</span>
+                  <span>
+                    {mode === "login" ? t("auth.loginButton") : t("auth.registerButton")}
+                  </span>
                   <ArrowRight size={18} />
                 </>
               )}
@@ -479,7 +540,7 @@ export function AuthScreen({ onAuthenticated, bootError }: AuthScreenProps) {
           </form>
 
           <div className="auth-divider">
-            <span>или</span>
+            <span>{t("auth.or")}</span>
           </div>
 
           <button
@@ -493,18 +554,18 @@ export function AuthScreen({ onAuthenticated, bootError }: AuthScreenProps) {
             ) : (
               <>
                 <LogoMark size={22} />
-                <span>Войти в демо-режим</span>
+                <span>{t("auth.demoButton")}</span>
                 <ArrowRight size={16} className="btn-demo-arrow" />
               </>
             )}
           </button>
           <div className="auth-demo-hint">
-            Готовый аккаунт для быстрого старта: <code>demo</code> / <code>rustcord</code>
+            {t("auth.demoHint")} <code>demo</code> / <code>rustcord</code>
           </div>
 
           <div className="auth-legal">
             <ShieldCheck size={15} />
-            <span>Rustcord Beta · Данные хранятся только на этом устройстве</span>
+            <span>{t("auth.legal")}</span>
           </div>
         </div>
       </section>
