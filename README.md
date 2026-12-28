@@ -1,5 +1,7 @@
 # Rustcord Beta
 
+**English** | [Русский](README.ru.md)
+
 **Rustcord** is a fast offline messenger and community platform. The core is written in **Rust** and **Tauri 2**, the interface in **React 19** and **TypeScript**. Accounts, conversations, communities, attachments, settings, and backups live on your device — no server, no account in the cloud, no mandatory network connection.
 
 The interface is available in **Russian** and **English**; the language can follow the system or be chosen manually.
